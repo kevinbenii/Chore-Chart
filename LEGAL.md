@@ -26,4 +26,4 @@ links to them and does not copy them.
 - The site has no runtime dependencies: plain HTML, CSS and JavaScript modules.
 - Development uses only Node.js built-ins (`node:test`). CI uses GitHub Actions
   and gitleaks (MIT).
-- Fonts: system fonts only.
+- Fonts: Inter, self-hosted in `kb/fonts/` (SIL Open Font License 1.1, text in `kb/fonts/OFL-Inter.txt`). GitHub mark from Octicons (MIT).
