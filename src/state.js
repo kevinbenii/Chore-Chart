@@ -3,7 +3,8 @@
 // because both can be edited by hand and must be treated as untrusted.
 import { defaultDailyMinutes } from './planner.js';
 
-export const STORAGE_KEY = 'intelligentChorePlanner.v2';
+// Name of the localStorage entry (not a secret).
+export const STORAGE_KEY = 'intelligentChorePlanner.v2'; // gitleaks:allow
 export const LEGACY_KEY = 'seniorMasteryChildren';
 export const MAX_IMPORT_BYTES = 200_000;
 
