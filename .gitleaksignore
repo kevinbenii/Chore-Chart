@@ -1,0 +1,2 @@
+# False positive: localStorage entry name, not a secret (src/state.js STORAGE_KEY).
+998773aeabb380264330047f47f1c51742fd6b0d:src/state.js:generic-api-key:6

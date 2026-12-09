@@ -1,43 +1,90 @@
-# Chore Charts and Cognitive Development
+# Intelligent Chore Planning
 
-An interactive educational website that explains how age-appropriate chores help children and teens build responsibility, independence, teamwork, time-management skills, and cognitive abilities. It was developed as a Senior Mastery Project.
+**A household chore planner that builds a fair weekly schedule for the whole family.** Add the people at home (age, the days they are around, how many minutes a day they can help) and the chores you share. The planner assigns every chore so that nobody gets a task they are too young for, nobody is booked on a day they are away, and the work is shared in proportion to each person's free time. Tick chores off as you go, and next week's plan rotates who does what.
 
-## Overview
+It sits inside an educational site on how age-appropriate chores support children's responsibility and cognitive development (originally my Senior Mastery Project).
 
-The site pairs research-backed educational content with a hands-on tool. Users can learn why chores matter at each stage of development, then generate a personalized chore chart in the browser.
+> **Live demo: https://kevinbenii.github.io/Chore-Chart/**
+>
+> Plain HTML, CSS and JavaScript modules. No server, no accounts, no tracking: everything stays in your browser.
 
-## Key Features
+[![CI](https://github.com/kevinbenii/Chore-Chart/actions/workflows/ci.yml/badge.svg)](https://github.com/kevinbenii/Chore-Chart/actions/workflows/ci.yml)
+![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
-- **Chore Chart Generator:** Creates personalized, age-appropriate chore recommendations and saves them with browser local storage
-- **Age Guide:** Breaks down suitable chores by age group
-- **Educational Content:** Covers benefits, developmental theory, family strategies, and frequently asked questions
-- **Cited Sources:** Draws on credible child development and pediatric resources
-- **Responsive Design:** Works on desktop, tablet, and mobile
-- **Accessibility:** Includes skip-to-content navigation and clear page structure
+![Weekly plan for the sample family](docs/screenshot.png)
 
-## Technologies
+## Features
 
-- HTML5
-- CSS3
-- JavaScript
-- Web Storage API (local storage)
+- **Smart weekly allocation** that respects age, availability and daily time limits, and balances workload.
+- **Rotation**: "Plan next week" moves chores to different people where it can, so the same child is not stuck with the same job.
+- **Completion tracking** with per-person progress and a balance score.
+- **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
+- **Starter chores** matched to the ages in your household, based on the site's age guide.
+- **Print, export and import** a plan as a file. Plans from the original single-child generator are migrated automatically.
+- Responsive and keyboard accessible, with a skip link and labelled controls.
 
-## Project Structure
+## How the algorithm works
 
-| File | Purpose |
+1. **Spread each chore over the week** at an even rhythm (3x a week becomes every two or three days), starting on the day that puts work where the household has the most free time.
+2. **Greedy pass**: staff the hardest-to-staff chores first (fewest eligible people, then longest), giving each to the eligible person whose load rises least.
+3. **Local search**: try moving each chore to someone else, and swapping chores between two people on the same day, while that lowers the objective.
+4. **Objective**: the sum of each person's squared share of their free time used (so load is spread evenly), plus small penalties for repeating the same chore within a week and for repeating last week's chores.
+
+Age, availability and daily time limits are hard rules: the planner never breaks them, and `validatePlan` checks every plan independently. If a chore cannot be staffed, it stays open with the reason. The planner is deterministic and runs in about 2 ms.
+
+## Results
+
+Benchmark: 200 synthetic households (1 or 2 adults, 1 to 4 children aged 3 to 18, random days away), each with the starter chores its members are old enough for. The baseline is a classic rotating chore chart: each chore goes to the next person old enough for it. Reproduce with `npm run bench`.
+
+| Metric (mean per household-week) | Rotating chart | Smart planner |
+|---|---|---|
+| Rule conflicts (too young, away that day, over daily time limit) | 18.3 | **0** |
+| Weeks with at least one conflict | 100% | **0%** |
+| Load imbalance (SD of each person's share of free time used) | 0.401 | **0.135** (-66%) |
+| Busiest person: share of their free time used | 167% | **97%** |
+| Chore slots that can really happen as planned | 69.3% | **83.3%** |
+| Same person, same chore slot as last week (after rotation) | n/a | 47.8% |
+
+The smart planner was fairer in 165 of 200 households. When a household simply does not have enough time for every chore (common with one adult and young children), it leaves slots open and says so, instead of quietly overbooking someone.
+
+## Run it locally
+
+ES modules need a local web server (opening `index.html` as a file will not work):
+
+```bash
+npm start            # serves on http://localhost:8080
+npm test             # unit tests (Node's built-in test runner, no dependencies)
+npm run coverage     # tests with coverage
+npm run bench        # fairness benchmark
+npm run check        # static checks on the site
+```
+
+Node.js 20 or newer. There are no npm dependencies.
+
+## Project structure
+
+| Path | Purpose |
 |---|---|
-| `index.html` | Page structure and educational content |
-| `styles.css` | Layout, styling, and responsive design |
-| `script.js` | Chore chart generator logic and local storage |
+| `index.html`, `styles.css` | Page structure, educational content and styling |
+| `src/planner.js` | Allocation engine, baseline, validator and metrics (no DOM) |
+| `src/state.js` | Saved-data model: validation, migration, import and export |
+| `src/catalog.js` | Starter chores with minutes, frequency and minimum age |
+| `src/app.js` | User interface |
+| `tests/` | Unit tests for the engine and data model |
+| `scripts/` | Benchmark and site checks |
 
-## Skills Demonstrated
+## Roadmap
 
-- Front-end web development and DOM manipulation
-- Responsive, user-centered design
-- Researching and presenting information clearly for a general audience
-- Building interactive features that store user data in the browser
+- Chore preferences ("Maya likes cooking") and swaps between family members
+- Points and weekly streaks for younger children
+- Shareable read-only view of the week for each person
+
+## Legal and security
+
+- [LICENSE](LICENSE): all rights reserved; the code is public to view.
+- [LEGAL.md](LEGAL.md): disclaimer, privacy and sources.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability privately.
 
 ## Author
 
-**Kevin Beni**
-Computer Information Systems student, University of South Carolina
+**Kevin Beni**, Computer Information Systems student, University of South Carolina

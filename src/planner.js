@@ -1,0 +1,360 @@
+// Intelligent Chore Planning: weekly allocation engine.
+// Pure functions only (no DOM, no storage) so the logic is easy to test.
+
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// Weights for the objective the planner minimises.
+// Fairness (squared share of each person's available time) dominates;
+// variety and week-to-week rotation break ties between fair options.
+export const WEIGHTS = Object.freeze({
+  variety: 0.01, // per extra repeat of the same chore by the same person this week
+  rotation: 0.1, // per chore instance a person also had last week
+});
+
+/** Suggested daily time budget (minutes) for a household member of a given age. */
+export function defaultDailyMinutes(age) {
+  if (age <= 4) return 10;
+  if (age <= 7) return 15;
+  if (age <= 10) return 25;
+  if (age <= 13) return 35;
+  if (age <= 16) return 45;
+  if (age <= 18) return 60;
+  return 60;
+}
+
+function stableHash(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function spreadDays(times, offset) {
+  const days = [];
+  for (let i = 0; i < times; i += 1) days.push((Math.round((i * 7) / times) + offset) % 7);
+  return days;
+}
+
+/**
+ * Turn each chore into dated instances, spread evenly across the week.
+ * Each chore keeps an even rhythm (e.g. 3x/week = every 2-3 days); the starting
+ * day is chosen so that work lands on the days the household has the most time.
+ * Without members, a stable per-chore offset is used.
+ */
+export function expandChores(chores, members = null) {
+  const dayCapacity = new Array(7).fill(0);
+  if (members) {
+    for (const m of members) for (let d = 0; d < 7; d += 1) if (m.days[d]) dayCapacity[d] += m.minutesPerDay;
+  }
+  const useCapacity = dayCapacity.some((c) => c > 0);
+  const dayLoad = new Array(7).fill(0);
+  const order = [...chores].sort(
+    (a, b) => b.timesPerWeek * b.minutes - a.timesPerWeek * a.minutes || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  const instances = [];
+  for (const chore of order) {
+    const times = Math.min(7, Math.max(1, Math.round(chore.timesPerWeek)));
+    let offset = stableHash(chore.id) % 7;
+    if (useCapacity && times < 7) {
+      let best = Infinity;
+      for (let k = 0; k < 7; k += 1) {
+        const candidate = (stableHash(chore.id) + k) % 7;
+        const cost = spreadDays(times, candidate).reduce((sum, d) => {
+          const after = (dayLoad[d] + chore.minutes) / Math.max(dayCapacity[d], 1);
+          return sum + after * after - (dayLoad[d] / Math.max(dayCapacity[d], 1)) ** 2;
+        }, 0);
+        if (cost < best - 1e-12) {
+          best = cost;
+          offset = candidate;
+        }
+      }
+    }
+    for (const day of spreadDays(times, offset)) {
+      dayLoad[day] += chore.minutes;
+      instances.push({
+        id: `${chore.id}@${day}`,
+        choreId: chore.id,
+        day,
+        minutes: chore.minutes,
+        minAge: chore.minAge,
+      });
+    }
+  }
+  return instances;
+}
+
+export function weeklyCapacity(member) {
+  return member.days.reduce((sum, available) => sum + (available ? member.minutesPerDay : 0), 0);
+}
+
+/** Can this member do this instance at all (ignoring what else they already have)? */
+export function isEligible(member, instance) {
+  return (
+    member.age >= instance.minAge &&
+    Boolean(member.days[instance.day]) &&
+    member.minutesPerDay >= instance.minutes
+  );
+}
+
+/** Why nobody could take an instance (for the UI). */
+export function unassignedReason(members, instance) {
+  if (!members.some((m) => m.age >= instance.minAge)) return 'Nobody in the household is old enough.';
+  if (!members.some((m) => m.age >= instance.minAge && m.days[instance.day])) {
+    return `Nobody old enough is available on ${DAYS[instance.day]}.`;
+  }
+  return `Everyone eligible is already at their time limit on ${DAYS[instance.day]}.`;
+}
+
+class Ledger {
+  constructor(members, history) {
+    this.members = new Map(members.map((m) => [m.id, m]));
+    this.capacity = new Map(members.map((m) => [m.id, weeklyCapacity(m)]));
+    this.load = new Map(members.map((m) => [m.id, 0]));
+    this.daily = new Map(members.map((m) => [m.id, new Array(7).fill(0)]));
+    this.counts = new Map(); // `${memberId}|${choreId}` -> count this week
+    this.lastWeek = new Set(
+      (history || []).filter((a) => a.memberId).map((a) => `${a.memberId}|${a.choreId}`),
+    );
+  }
+
+  fits(memberId, instance) {
+    const member = this.members.get(memberId);
+    return (
+      isEligible(member, instance) &&
+      this.daily.get(memberId)[instance.day] + instance.minutes <= member.minutesPerDay
+    );
+  }
+
+  add(memberId, instance, sign = 1) {
+    this.load.set(memberId, this.load.get(memberId) + sign * instance.minutes);
+    this.daily.get(memberId)[instance.day] += sign * instance.minutes;
+    const key = `${memberId}|${instance.choreId}`;
+    this.counts.set(key, (this.counts.get(key) || 0) + sign);
+  }
+
+  // Objective contribution of one member. Lower is better.
+  term(memberId) {
+    const capacity = this.capacity.get(memberId);
+    const share = capacity > 0 ? this.load.get(memberId) / capacity : 0;
+    let penalty = share * share;
+    for (const [key, count] of this.counts) {
+      if (!key.startsWith(`${memberId}|`) || count <= 0) continue;
+      penalty += WEIGHTS.variety * ((count * (count - 1)) / 2);
+      if (this.lastWeek.has(key)) penalty += WEIGHTS.rotation * count;
+    }
+    return penalty;
+  }
+
+  // Change in objective if `instance` moves from `fromId` (or nobody) to `toId`.
+  moveDelta(instance, fromId, toId) {
+    const touched = [fromId, toId].filter(Boolean);
+    const before = touched.reduce((sum, id) => sum + this.term(id), 0);
+    if (fromId) this.add(fromId, instance, -1);
+    this.add(toId, instance, 1);
+    const after = touched.reduce((sum, id) => sum + this.term(id), 0);
+    this.add(toId, instance, -1);
+    if (fromId) this.add(fromId, instance, 1);
+    return after - before;
+  }
+}
+
+const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Plan one week.
+ * 1. Greedy: hardest-to-staff instances first, each to the eligible person whose
+ *    objective rises least.
+ * 2. Local search: single moves and same-day swaps while they lower the objective.
+ * Hard rules (age, availability, daily time limit) are never broken.
+ * Deterministic: the same household always gets the same plan.
+ */
+export function planWeek(members, chores, { history = [], maxPasses = 40 } = {}) {
+  const instances = expandChores(chores, members);
+  const ledger = new Ledger(members, history);
+  const owner = new Map(); // instance.id -> memberId | null
+  const memberIds = members.map((m) => m.id).sort(byId);
+
+  const eligibleCount = new Map(
+    instances.map((inst) => [inst.id, members.filter((m) => isEligible(m, inst)).length]),
+  );
+  const ordered = [...instances].sort(
+    (a, b) =>
+      eligibleCount.get(a.id) - eligibleCount.get(b.id) || b.minutes - a.minutes || byId(a.id, b.id),
+  );
+
+  const tryAssign = (inst) => {
+    let best = null;
+    let bestDelta = Infinity;
+    for (const id of memberIds) {
+      if (!ledger.fits(id, inst)) continue;
+      const delta = ledger.moveDelta(inst, null, id);
+      if (delta < bestDelta - 1e-12) {
+        bestDelta = delta;
+        best = id;
+      }
+    }
+    if (best) ledger.add(best, inst);
+    owner.set(inst.id, best);
+    return best;
+  };
+
+  for (const inst of ordered) tryAssign(inst);
+
+  // Local search.
+  const byDay = Array.from({ length: 7 }, (_, d) => ordered.filter((i) => i.day === d));
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    let improved = false;
+
+    for (const inst of ordered) {
+      const from = owner.get(inst.id);
+      if (!from) continue;
+      ledger.add(from, inst, -1);
+      let best = from;
+      let bestDelta = 0;
+      const base = ledger.moveDelta(inst, null, from);
+      for (const id of memberIds) {
+        if (id === from || !ledger.fits(id, inst)) continue;
+        const delta = ledger.moveDelta(inst, null, id) - base;
+        if (delta < bestDelta - 1e-9) {
+          bestDelta = delta;
+          best = id;
+        }
+      }
+      ledger.add(best, inst);
+      if (best !== from) {
+        owner.set(inst.id, best);
+        improved = true;
+      }
+    }
+
+    for (const dayList of byDay) {
+      for (let i = 0; i < dayList.length; i += 1) {
+        for (let j = i + 1; j < dayList.length; j += 1) {
+          const a = dayList[i];
+          const b = dayList[j];
+          const ma = owner.get(a.id);
+          const mb = owner.get(b.id);
+          if (!ma || !mb || ma === mb) continue;
+          const before = ledger.term(ma) + ledger.term(mb);
+          ledger.add(ma, a, -1);
+          ledger.add(mb, b, -1);
+          if (ledger.fits(mb, a) && ledger.fits(ma, b)) {
+            ledger.add(mb, a);
+            ledger.add(ma, b);
+            const after = ledger.term(ma) + ledger.term(mb);
+            if (after < before - 1e-9) {
+              owner.set(a.id, mb);
+              owner.set(b.id, ma);
+              improved = true;
+              continue;
+            }
+            ledger.add(mb, a, -1);
+            ledger.add(ma, b, -1);
+          }
+          ledger.add(ma, a);
+          ledger.add(mb, b);
+        }
+      }
+    }
+
+    // Moves may have freed time for instances nobody could take before.
+    for (const inst of ordered) {
+      if (!owner.get(inst.id) && tryAssign(inst)) improved = true;
+    }
+
+    if (!improved) break;
+  }
+
+  const assignments = instances
+    .map((inst) => ({ id: inst.id, choreId: inst.choreId, day: inst.day, memberId: owner.get(inst.id) || null, done: false }))
+    .sort((a, b) => a.day - b.day || byId(a.choreId, b.choreId));
+  return assignments;
+}
+
+/**
+ * Baseline: a classic rotating chore chart. Each chore instance goes to the next
+ * person old enough for it, ignoring availability and time limits.
+ */
+export function roundRobin(members, chores) {
+  const instances = expandChores(chores, members).sort((a, b) => a.day - b.day || byId(a.choreId, b.choreId));
+  let pointer = 0;
+  return instances.map((inst) => {
+    let memberId = null;
+    for (let k = 0; k < members.length; k += 1) {
+      const m = members[(pointer + k) % members.length];
+      if (m.age >= inst.minAge) {
+        memberId = m.id;
+        pointer = (pointer + k + 1) % members.length;
+        break;
+      }
+    }
+    return { id: inst.id, choreId: inst.choreId, day: inst.day, memberId, done: false };
+  });
+}
+
+/** Independent check of the hard rules. Returns a list of human-readable problems. */
+export function validatePlan(members, chores, assignments) {
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const daily = new Map();
+  const problems = [];
+  for (const a of assignments) {
+    if (!a.memberId) continue;
+    const m = memberById.get(a.memberId);
+    const c = choreById.get(a.choreId);
+    if (!m || !c) {
+      problems.push(`Unknown member or chore in ${a.id}`);
+      continue;
+    }
+    if (m.age < c.minAge) problems.push(`${m.name} is too young for ${c.name}`);
+    if (!m.days[a.day]) problems.push(`${m.name} is not available on ${DAYS[a.day]}`);
+    const key = `${m.id}|${a.day}`;
+    daily.set(key, (daily.get(key) || 0) + c.minutes);
+  }
+  for (const [key, minutes] of daily) {
+    const [id, day] = key.split('|');
+    const m = memberById.get(id);
+    if (minutes > m.minutesPerDay) {
+      problems.push(`${m.name} has ${minutes} min on ${DAYS[Number(day)]} (limit ${m.minutesPerDay})`);
+    }
+  }
+  return problems;
+}
+
+/** Summary numbers for the dashboard and the benchmark. */
+export function planMetrics(members, chores, assignments) {
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const perMember = members.map((m) => {
+    const mine = assignments.filter((a) => a.memberId === m.id && choreById.has(a.choreId));
+    const assigned = mine.reduce((s, a) => s + choreById.get(a.choreId).minutes, 0);
+    const done = mine.filter((a) => a.done).reduce((s, a) => s + choreById.get(a.choreId).minutes, 0);
+    const capacity = weeklyCapacity(m);
+    return {
+      memberId: m.id,
+      tasks: mine.length,
+      assigned,
+      done,
+      capacity,
+      share: capacity > 0 ? assigned / capacity : assigned > 0 ? Infinity : 0,
+    };
+  });
+  const active = perMember.filter((p) => p.capacity > 0);
+  const shares = active.map((p) => p.share);
+  const mean = shares.length ? shares.reduce((s, x) => s + x, 0) / shares.length : 0;
+  const sd = shares.length
+    ? Math.sqrt(shares.reduce((s, x) => s + (x - mean) ** 2, 0) / shares.length)
+    : 0;
+  const total = assignments.length;
+  const staffed = assignments.filter((a) => a.memberId).length;
+  const doneCount = assignments.filter((a) => a.memberId && a.done).length;
+  return {
+    perMember,
+    shareSD: sd,
+    maxShare: shares.length ? Math.max(...shares) : 0,
+    coverage: total ? staffed / total : 1,
+    completion: staffed ? doneCount / staffed : 0,
+    unassigned: total - staffed,
+  };
+}

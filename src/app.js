@@ -1,0 +1,426 @@
+// Household Chore Planner: UI layer.
+// All user text is rendered with textContent (never innerHTML).
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes } from './planner.js';
+import { startersFor } from './catalog.js';
+import {
+  STORAGE_KEY,
+  LEGACY_KEY,
+  LIMITS,
+  MAX_IMPORT_BYTES,
+  emptyState,
+  sanitizeState,
+  sanitizeMember,
+  sanitizeChore,
+  migrateLegacy,
+  parseImport,
+  exportPayload,
+  householdSignature,
+  mondayOf,
+  addDays,
+  newId,
+} from './state.js';
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  memberForm: $('memberForm'),
+  memberName: $('memberName'),
+  memberAge: $('memberAge'),
+  memberMinutes: $('memberMinutes'),
+  memberDays: $('memberDays'),
+  memberList: $('memberList'),
+  choreForm: $('choreForm'),
+  choreName: $('choreName'),
+  choreMinutes: $('choreMinutes'),
+  choreTimes: $('choreTimes'),
+  choreMinAge: $('choreMinAge'),
+  choreList: $('choreList'),
+  starterBtn: $('starterBtn'),
+  planBtn: $('planBtn'),
+  nextWeekBtn: $('nextWeekBtn'),
+  printBtn: $('printBtn'),
+  exportBtn: $('exportBtn'),
+  importInput: $('importInput'),
+  demoBtn: $('demoBtn'),
+  resetBtn: $('resetBtn'),
+  planOutput: $('planOutput'),
+  toast: $('toast'),
+};
+
+let state = loadState();
+let toastTimer;
+
+function el(tag, options = {}, children = []) {
+  const node = document.createElement(tag);
+  if (options.className) node.className = options.className;
+  if (options.text !== undefined) node.textContent = options.text;
+  for (const [key, value] of Object.entries(options.attrs || {})) node.setAttribute(key, value);
+  for (const child of children) if (child) node.append(child);
+  return node;
+}
+
+/* ---------- storage ---------- */
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && saved.length <= MAX_IMPORT_BYTES) return sanitizeState(JSON.parse(saved));
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy && legacy.length <= MAX_IMPORT_BYTES) {
+      const migrated = emptyState();
+      migrated.members = migrateLegacy(legacy);
+      return migrated;
+    }
+  } catch (error) {
+    console.error('Could not load the saved plan.', error);
+  }
+  return emptyState();
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.error('Could not save the plan.', error);
+    showToast('Your plan could not be saved in this browser.', 'error');
+  }
+}
+
+function commit(message, type = 'success') {
+  state = sanitizeState(state);
+  save();
+  render();
+  if (message) showToast(message, type);
+}
+
+/* ---------- toast ---------- */
+function showToast(message, type = 'info') {
+  window.clearTimeout(toastTimer);
+  els.toast.textContent = message;
+  els.toast.className = `toast is-visible${type === 'info' ? '' : ` is-${type}`}`;
+  toastTimer = window.setTimeout(() => {
+    els.toast.className = 'toast';
+  }, 3200);
+}
+
+/* ---------- forms ---------- */
+function buildDayPicker() {
+  DAYS.forEach((day, index) => {
+    const id = `day-${index}`;
+    const input = el('input', { attrs: { type: 'checkbox', id, value: String(index) } });
+    input.checked = true;
+    els.memberDays.append(el('label', { className: 'day-option', attrs: { for: id } }, [input, el('span', { text: day })]));
+  });
+}
+
+function readInt(input) {
+  const value = input.value.trim();
+  return value === '' ? null : Number(value);
+}
+
+function addMember(event) {
+  event.preventDefault();
+  if (state.members.length >= LIMITS.members) return showToast(`A household can have up to ${LIMITS.members} people.`, 'error');
+  const age = readInt(els.memberAge);
+  const minutes = readInt(els.memberMinutes);
+  const days = [...els.memberDays.querySelectorAll('input')].map((box) => box.checked);
+  const member = sanitizeMember({
+    id: newId(),
+    name: els.memberName.value,
+    age,
+    minutesPerDay: minutes ?? (Number.isInteger(age) ? defaultDailyMinutes(age) : null),
+    days,
+  });
+  if (!member) {
+    showToast('Enter a name and a whole-number age from 2 to 120.', 'error');
+    return (els.memberName.value.trim() ? els.memberAge : els.memberName).focus();
+  }
+  if (minutes !== null && member.minutesPerDay !== minutes) {
+    showToast('Minutes per day must be from 5 to 240.', 'error');
+    return els.memberMinutes.focus();
+  }
+  if (!days.some(Boolean)) {
+    showToast('Pick at least one day this person is available.', 'error');
+    return;
+  }
+  state.members.push(member);
+  els.memberForm.reset();
+  els.memberDays.querySelectorAll('input').forEach((box) => (box.checked = true));
+  els.memberName.focus();
+  commit(`${member.name} was added.`);
+}
+
+function addChore(event) {
+  event.preventDefault();
+  if (state.chores.length >= LIMITS.chores) return showToast(`You can track up to ${LIMITS.chores} chores.`, 'error');
+  const chore = sanitizeChore({
+    id: newId(),
+    name: els.choreName.value,
+    minutes: readInt(els.choreMinutes),
+    timesPerWeek: readInt(els.choreTimes),
+    minAge: readInt(els.choreMinAge),
+  });
+  if (!chore) {
+    showToast('Enter a chore name, 1–180 minutes, 1–7 times a week, and a minimum age of 2–18.', 'error');
+    return els.choreName.focus();
+  }
+  state.chores.push(chore);
+  els.choreForm.reset();
+  els.choreName.focus();
+  commit(`${chore.name} was added.`);
+}
+
+function addStarters() {
+  if (state.members.length === 0) return showToast('Add your household first so the starter list matches their ages.', 'error');
+  const existing = new Set(state.chores.map((c) => c.name.toLowerCase()));
+  const toAdd = startersFor(state.members).filter((c) => !existing.has(c.name.toLowerCase()));
+  const room = LIMITS.chores - state.chores.length;
+  toAdd.slice(0, room).forEach((c) => state.chores.push({ ...c, id: newId() }));
+  commit(toAdd.length ? `Added ${Math.min(room, toAdd.length)} starter chores.` : 'All starter chores are already on your list.', toAdd.length ? 'success' : 'info');
+}
+
+/* ---------- planning ---------- */
+function makePlan(weekStart, history) {
+  if (state.members.length === 0 || state.chores.length === 0) {
+    return showToast('Add at least one person and one chore first.', 'error');
+  }
+  state = sanitizeState(state);
+  state.history = history;
+  state.plan = {
+    weekStart,
+    signature: householdSignature(state),
+    assignments: planWeek(state.members, state.chores, { history }),
+  };
+  const open = state.plan.assignments.filter((a) => !a.memberId).length;
+  commit(open ? `Plan ready. ${open} chore slot(s) need a helper.` : 'Plan ready. Every chore has a helper.', open ? 'info' : 'success');
+}
+
+function planThisWeek() {
+  makePlan(mondayOf(), state.plan?.weekStart === mondayOf() ? state.history : state.plan?.assignments || []);
+}
+
+function planNextWeek() {
+  const base = state.plan?.weekStart || mondayOf();
+  makePlan(addDays(base, 7), state.plan?.assignments || []);
+}
+
+function loadDemo() {
+  if ((state.members.length || state.chores.length) && !window.confirm('Replace your household with the sample family?')) return;
+  const all = [true, true, true, true, true, true, true];
+  const weekdays = [true, true, true, true, true, false, false];
+  const draft = {
+    members: [
+      { name: 'Jordan (parent)', age: 41, minutesPerDay: 60, days: all },
+      { name: 'Sam (parent)', age: 39, minutesPerDay: 45, days: weekdays },
+      { name: 'Maya', age: 15, minutesPerDay: 40, days: [true, false, true, false, true, true, true] },
+      { name: 'Leo', age: 9, minutesPerDay: 25, days: all },
+      { name: 'Zoe', age: 4, minutesPerDay: 10, days: all },
+    ],
+  };
+  state = sanitizeState(draft);
+  state.chores = startersFor(state.members).map((c) => ({ ...c, id: newId() }));
+  state.plan = null;
+  makePlan(mondayOf(), []);
+}
+
+function resetAll() {
+  if (!window.confirm('Delete your household, chores and plans from this browser?')) return;
+  state = emptyState();
+  try {
+    localStorage.removeItem(LEGACY_KEY);
+  } catch {
+    /* ignore */
+  }
+  commit('Everything was cleared.');
+}
+
+/* ---------- import / export ---------- */
+function exportPlan() {
+  const blob = new Blob([exportPayload(state)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = el('a', { attrs: { href: url, download: `chore-plan-${state.plan?.weekStart || mondayOf()}.json` } });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function importPlan() {
+  const file = els.importInput.files?.[0];
+  els.importInput.value = '';
+  if (!file) return;
+  if (file.size > MAX_IMPORT_BYTES) return showToast('That file is too large to be a chore plan.', 'error');
+  file.text().then(
+    (text) => {
+      try {
+        const imported = parseImport(text);
+        if (!window.confirm('Replace your current household with the imported one?')) return;
+        state = imported;
+        commit('Plan imported.');
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    },
+    () => showToast('That file could not be read.', 'error'),
+  );
+}
+
+/* ---------- rendering ---------- */
+function removeButton(label, onClick) {
+  const button = el('button', { className: 'remove-chart-button', text: 'Remove', attrs: { type: 'button', 'aria-label': label } });
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function renderMembers() {
+  els.memberList.replaceChildren(
+    ...state.members.map((m) => {
+      const days = m.days.every(Boolean) ? 'every day' : DAYS.filter((_, i) => m.days[i]).join(', ');
+      return el('li', { className: 'entity-item' }, [
+        el('div', {}, [el('strong', { text: m.name }), el('span', { className: 'child-meta', text: ` age ${m.age} · ${m.minutesPerDay} min/day · ${days}` })]),
+        removeButton(`Remove ${m.name}`, () => {
+          state.members = state.members.filter((x) => x.id !== m.id);
+          commit(`${m.name} was removed.`);
+        }),
+      ]);
+    }),
+  );
+}
+
+function renderChores() {
+  els.choreList.replaceChildren(
+    ...state.chores.map((c) =>
+      el('li', { className: 'entity-item' }, [
+        el('div', {}, [el('strong', { text: c.name }), el('span', { className: 'child-meta', text: ` ${c.minutes} min · ${c.timesPerWeek}×/week · age ${c.minAge}+` })]),
+        removeButton(`Remove ${c.name}`, () => {
+          state.chores = state.chores.filter((x) => x.id !== c.id);
+          commit(`${c.name} was removed.`);
+        }),
+      ]),
+    ),
+  );
+}
+
+function formatWeek(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+function canTake(member, assignment, chore) {
+  const used = state.plan.assignments
+    .filter((a) => a.memberId === member.id && a.day === assignment.day && a.id !== assignment.id)
+    .reduce((sum, a) => sum + (choreById().get(a.choreId)?.minutes || 0), 0);
+  return isEligible(member, { day: assignment.day, minAge: chore.minAge, minutes: chore.minutes }) && used + chore.minutes <= member.minutesPerDay;
+}
+
+let choreCache = null;
+function choreById() {
+  if (!choreCache || choreCache.source !== state.chores) choreCache = { source: state.chores, map: new Map(state.chores.map((c) => [c.id, c])) };
+  return choreCache.map;
+}
+
+function renderSummary(metrics) {
+  const memberById = new Map(state.members.map((m) => [m.id, m]));
+  const cards = metrics.perMember.map((p) => {
+    const m = memberById.get(p.memberId);
+    const progress = el('progress', { attrs: { max: String(Math.max(p.assigned, 1)), value: String(p.done), 'aria-label': `${m.name} progress` } });
+    const share = p.capacity ? Math.round(p.share * 100) : 0;
+    return el('article', { className: 'member-card' }, [
+      el('h4', { text: m.name }),
+      el('p', { className: 'child-meta', text: `${p.tasks} chores · ${p.assigned} min · ${share}% of free time` }),
+      progress,
+      el('p', { className: 'member-done', text: `${p.done} of ${p.assigned} min done` }),
+    ]);
+  });
+  const stats = el('p', {
+    className: 'plan-stats',
+    text: `Balance score: ${Math.max(0, Math.round((1 - metrics.shareSD) * 100))}/100 · ${Math.round(metrics.coverage * 100)}% of chore slots have a helper · ${Math.round(metrics.completion * 100)}% done`,
+  });
+  return el('div', {}, [stats, el('div', { className: 'member-grid' }, cards)]);
+}
+
+function renderPlan() {
+  const out = els.planOutput;
+  if (!state.plan || state.plan.assignments.length === 0) {
+    out.replaceChildren(el('div', { className: 'empty-state', text: 'Add your household and chores, then press “Plan this week”. Or load the sample family to see how it works.' }));
+    return;
+  }
+  const chores = choreById();
+  const memberById = new Map(state.members.map((m) => [m.id, m]));
+  const metrics = planMetrics(state.members, state.chores, state.plan.assignments);
+  
+  const isThisWeek = state.plan.weekStart === mondayOf();
+  const today = (new Date().getDay() + 6) % 7;
+
+  const header = el('div', { className: 'plan-header' }, [
+    el('h3', { text: `Week of ${formatWeek(state.plan.weekStart)}` }),
+    state.plan.signature !== householdSignature(state)
+      ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
+      : null,
+  ]);
+
+  const columns = DAYS.map((dayName, day) => {
+    const items = state.plan.assignments.filter((a) => a.day === day && chores.has(a.choreId));
+    const list = el('ul', { className: 'day-list' });
+    for (const a of items) {
+      const chore = chores.get(a.choreId);
+      const member = a.memberId ? memberById.get(a.memberId) : null;
+      const box = el('input', { attrs: { type: 'checkbox', id: `done-${a.id}`, 'aria-label': `Mark ${chore.name} on ${dayName} as done` } });
+      box.checked = a.done;
+      box.disabled = !member;
+      box.addEventListener('change', () => {
+        a.done = box.checked;
+        commit(a.done ? `${chore.name} done. Nice work${member ? `, ${member.name}` : ''}!` : null);
+      });
+
+      const select = el('select', { className: 'assign-select', attrs: { 'aria-label': `Who does ${chore.name} on ${dayName}` } });
+      select.append(el('option', { text: 'Needs a helper', attrs: { value: '' } }));
+      for (const m of state.members) {
+        if (m.id === a.memberId || canTake(m, a, chore)) select.append(el('option', { text: m.name, attrs: { value: m.id } }));
+      }
+      select.value = a.memberId || '';
+      select.addEventListener('change', () => {
+        a.memberId = select.value || null;
+        a.done = false;
+        commit('Chore reassigned.');
+      });
+
+      const li = el('li', { className: `day-item${a.done ? ' is-done' : ''}${member ? '' : ' is-open'}` }, [
+        el('label', { className: 'day-item-main', attrs: { for: `done-${a.id}` } }, [box, el('span', { text: `${chore.name} (${chore.minutes} min)` })]),
+        select,
+      ]);
+      if (!member) {
+        const inst = { day: a.day, minAge: chore.minAge, minutes: chore.minutes };
+        li.append(el('p', { className: 'open-reason', text: unassignedReason(state.members, inst) }));
+      }
+      list.append(li);
+    }
+    if (items.length === 0) list.append(el('li', { className: 'day-empty', text: 'No chores' }));
+    return el('section', { className: `day-column${isThisWeek && day === today ? ' is-today' : ''}`, attrs: { 'aria-label': dayName } }, [el('h4', { text: dayName }), list]);
+  });
+
+  out.replaceChildren(header, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
+}
+
+function render() {
+  renderMembers();
+  renderChores();
+  renderPlan();
+}
+
+/* ---------- wiring ---------- */
+buildDayPicker();
+els.memberForm.addEventListener('submit', addMember);
+els.choreForm.addEventListener('submit', addChore);
+els.starterBtn.addEventListener('click', addStarters);
+els.planBtn.addEventListener('click', planThisWeek);
+els.nextWeekBtn.addEventListener('click', planNextWeek);
+els.printBtn.addEventListener('click', () => {
+  if (!state.plan) return showToast('Make a plan before printing.', 'error');
+  document.body.classList.add('print-charts');
+  window.print();
+});
+window.addEventListener('afterprint', () => document.body.classList.remove('print-charts'));
+els.exportBtn.addEventListener('click', exportPlan);
+els.importInput.addEventListener('change', importPlan);
+els.demoBtn.addEventListener('click', loadDemo);
+els.resetBtn.addEventListener('click', resetAll);
+render();
