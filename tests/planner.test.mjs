@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planWeek, roundRobin, validatePlan, planMetrics, expandChores, defaultDailyMinutes, unassignedReason } from '../src/planner.js';
+import { planWeek, roundRobin, validatePlan, planMetrics, expandChores, defaultDailyMinutes, unassignedReason, assignmentsFor } from '../src/planner.js';
 import { STARTER_CHORES, startersFor } from '../src/catalog.js';
 import { runBenchmark } from '../scripts/benchmark.mjs';
 
@@ -105,4 +105,13 @@ test('benchmark: smart planner has zero conflicts and beats the rotating chart',
   assert.ok(totals.smart.sd < totals.rotating.sd);
   assert.ok(totals.smart.workable > totals.rotating.workable);
   assert.ok(totals.smart.ms < 100);
+});
+
+test('assignmentsFor shows one person, or everyone for empty/unknown ids', () => {
+  const a = [{ id: 1, memberId: 'k' }, { id: 2, memberId: 't' }, { id: 3, memberId: null }];
+  const members = [{ id: 'k' }, { id: 't' }];
+  assert.deepEqual(assignmentsFor(a, 'k', members).map((x) => x.id), [1]);
+  assert.equal(assignmentsFor(a, '', members).length, 3);
+  assert.equal(assignmentsFor(a, 'gone', members).length, 3);
+  assert.equal(assignmentsFor(a, null).length, 3);
 });

@@ -358,3 +358,10 @@ export function planMetrics(members, chores, assignments) {
     unassigned: total - staffed,
   };
 }
+
+/** Assignments to show for one person (or everyone when memberId is empty or unknown). */
+export function assignmentsFor(assignments, memberId, members = null) {
+  if (!memberId) return assignments;
+  if (members && !members.some((m) => m.id === memberId)) return assignments;
+  return assignments.filter((a) => a.memberId === memberId);
+}

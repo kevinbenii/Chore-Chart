@@ -20,6 +20,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Completion tracking** with per-person progress and a balance score.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
+- **Per-person view:** pick a family member to see and print only their chores for the week.
 - **Print, export and import** a plan as a file. Plans from the original single-child generator are migrated automatically.
 - Responsive and keyboard accessible, with a skip link and labelled controls.
 
@@ -77,7 +78,7 @@ Node.js 20 or newer. There are no npm dependencies.
 
 - Chore preferences ("Maya likes cooking") and swaps between family members
 - Points and weekly streaks for younger children
-- Shareable read-only view of the week for each person
+- Shareable read-only link to each person's view (no server)
 
 ## Legal and security
 

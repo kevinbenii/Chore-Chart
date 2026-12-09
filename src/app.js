@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -48,6 +48,7 @@ const els = {
 
 let state = loadState();
 let toastTimer;
+let focusMemberId = ''; // per-person view; not saved, so a shared device opens on everyone
 
 function el(tag, options = {}, children = []) {
   const node = document.createElement(tag);
@@ -319,7 +320,7 @@ function choreById() {
 
 function renderSummary(metrics) {
   const memberById = new Map(state.members.map((m) => [m.id, m]));
-  const cards = metrics.perMember.map((p) => {
+  const cards = metrics.perMember.filter((p) => !focusMemberId || p.memberId === focusMemberId).map((p) => {
     const m = memberById.get(p.memberId);
     const progress = el('progress', { attrs: { max: String(Math.max(p.assigned, 1)), value: String(p.done), 'aria-label': `${m.name} progress` } });
     const share = p.capacity ? Math.round(p.share * 100) : 0;
@@ -350,15 +351,27 @@ function renderPlan() {
   const isThisWeek = state.plan.weekStart === mondayOf();
   const today = (new Date().getDay() + 6) % 7;
 
+  if (focusMemberId && !memberById.has(focusMemberId)) focusMemberId = '';
+  const focus = focusMemberId ? memberById.get(focusMemberId) : null;
+  const filter = el('select', { className: 'assign-select', attrs: { id: 'planFilter', 'aria-label': 'Show chores for' } });
+  filter.append(el('option', { text: 'Everyone', attrs: { value: '' } }));
+  for (const m of state.members) filter.append(el('option', { text: m.name, attrs: { value: m.id } }));
+  filter.value = focusMemberId;
+  filter.addEventListener('change', () => {
+    focusMemberId = filter.value;
+    renderPlan();
+    document.getElementById('planFilter')?.focus();
+  });
   const header = el('div', { className: 'plan-header' }, [
-    el('h3', { text: `Week of ${formatWeek(state.plan.weekStart)}` }),
+    el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
+    el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
       : null,
   ]);
 
   const columns = DAYS.map((dayName, day) => {
-    const items = state.plan.assignments.filter((a) => a.day === day && chores.has(a.choreId));
+    const items = assignmentsFor(state.plan.assignments, focusMemberId).filter((a) => a.day === day && chores.has(a.choreId));
     const list = el('ul', { className: 'day-list' });
     for (const a of items) {
       const chore = chores.get(a.choreId);

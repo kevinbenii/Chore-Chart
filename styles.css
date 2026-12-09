@@ -1591,3 +1591,8 @@ h1 {
     font-size: 1rem;
   }
 }
+
+/* per-person view */
+.plan-filter { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.plan-filter .assign-select { width: auto; min-width: 10rem; }
+@media print { .plan-filter { display: none !important; } }
