@@ -1,0 +1,197 @@
+// Saved-data model: validation, clean-up and migration.
+// Everything read from localStorage or an imported file goes through here,
+// because both can be edited by hand and must be treated as untrusted.
+import { defaultDailyMinutes } from './planner.js';
+
+export const STORAGE_KEY = 'intelligentChorePlanner.v2';
+export const LEGACY_KEY = 'seniorMasteryChildren';
+export const MAX_IMPORT_BYTES = 200_000;
+
+export const LIMITS = Object.freeze({
+  members: 12,
+  chores: 40,
+  nameLength: 40,
+  age: [2, 120],
+  minutesPerDay: [5, 240],
+  choreMinutes: [1, 180],
+  timesPerWeek: [1, 7],
+  minAge: [2, 18],
+});
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function emptyState() {
+  return { version: 2, members: [], chores: [], plan: null, history: [] };
+}
+
+export function cleanText(value, max = LIMITS.nameLength) {
+  if (typeof value !== 'string') return '';
+  // Drop control characters, collapse whitespace, cap length.
+  return value
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+function cleanInt(value, [min, max]) {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+export function newId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function cleanId(value) {
+  return typeof value === 'string' && ID_PATTERN.test(value) ? value : newId();
+}
+
+export function sanitizeMember(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = cleanText(raw.name);
+  const age = cleanInt(raw.age, LIMITS.age);
+  if (name.length < 1 || age === null) return null;
+  const minutes = cleanInt(raw.minutesPerDay, LIMITS.minutesPerDay) ?? defaultDailyMinutes(age);
+  const days =
+    Array.isArray(raw.days) && raw.days.length === 7 ? raw.days.map((d) => d === true) : new Array(7).fill(true);
+  return { id: cleanId(raw.id), name, age, minutesPerDay: minutes, days };
+}
+
+export function sanitizeChore(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = cleanText(raw.name);
+  const minutes = cleanInt(raw.minutes, LIMITS.choreMinutes);
+  const timesPerWeek = cleanInt(raw.timesPerWeek, LIMITS.timesPerWeek);
+  const minAge = cleanInt(raw.minAge, LIMITS.minAge);
+  if (!name || minutes === null || timesPerWeek === null || minAge === null) return null;
+  return { id: cleanId(raw.id), name, minutes, timesPerWeek, minAge };
+}
+
+function uniqueById(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
+function sanitizeAssignments(raw, members, chores) {
+  if (!Array.isArray(raw)) return [];
+  const memberIds = new Set(members.map((m) => m.id));
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const seen = new Set();
+  const out = [];
+  for (const a of raw.slice(0, 7 * LIMITS.chores)) {
+    if (!a || typeof a !== 'object') continue;
+    const day = Number(a.day);
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !choreById.has(a.choreId)) continue;
+    const id = `${a.choreId}@${day}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      choreId: a.choreId,
+      day,
+      memberId: typeof a.memberId === 'string' && memberIds.has(a.memberId) ? a.memberId : null,
+      done: a.done === true,
+    });
+  }
+  return out;
+}
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function sanitizeState(raw) {
+  const state = emptyState();
+  if (!raw || typeof raw !== 'object') return state;
+  state.members = uniqueById(
+    (Array.isArray(raw.members) ? raw.members : []).map(sanitizeMember).filter(Boolean),
+  ).slice(0, LIMITS.members);
+  state.chores = uniqueById(
+    (Array.isArray(raw.chores) ? raw.chores : []).map(sanitizeChore).filter(Boolean),
+  ).slice(0, LIMITS.chores);
+  if (raw.plan && typeof raw.plan === 'object' && DATE_PATTERN.test(String(raw.plan.weekStart))) {
+    state.plan = {
+      weekStart: raw.plan.weekStart,
+      signature: typeof raw.plan.signature === 'string' ? raw.plan.signature.slice(0, 64) : '',
+      assignments: sanitizeAssignments(raw.plan.assignments, state.members, state.chores),
+    };
+  }
+  state.history = sanitizeAssignments(raw.history, state.members, state.chores);
+  return state;
+}
+
+/** Import charts saved by the original single-child generator. */
+export function migrateLegacy(rawJson) {
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .slice(0, LIMITS.members)
+      .map((child) => sanitizeMember({ name: child?.name, age: child?.age }))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Parse an exported file. Throws an Error with a friendly message on bad input. */
+export function parseImport(text) {
+  if (typeof text !== 'string' || text.length > MAX_IMPORT_BYTES) {
+    throw new Error('That file is too large to be a chore plan.');
+  }
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error('That file is not valid JSON.');
+  }
+  if (!raw || raw.app !== 'intelligent-chore-planning') {
+    throw new Error('That file was not exported from this planner.');
+  }
+  const state = sanitizeState(raw.data);
+  if (state.members.length === 0 && state.chores.length === 0) {
+    throw new Error('That file has no household members or chores.');
+  }
+  return state;
+}
+
+export function exportPayload(state) {
+  return JSON.stringify({ app: 'intelligent-chore-planning', version: 2, data: state }, null, 2);
+}
+
+/** Short fingerprint of the household, used to flag a plan as out of date. */
+export function householdSignature(state) {
+  const text = JSON.stringify([
+    state.members.map((m) => [m.id, m.age, m.minutesPerDay, m.days]),
+    state.chores.map((c) => [c.id, c.minutes, c.timesPerWeek, c.minAge]),
+  ]);
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+/** Monday of the week containing `date`, as YYYY-MM-DD in local time. */
+export function mondayOf(date = new Date()) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const offset = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - offset);
+  return toISODate(d);
+}
+
+export function toISODate(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function addDays(isoDate, days) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return toISODate(new Date(y, m - 1, d + days));
+}

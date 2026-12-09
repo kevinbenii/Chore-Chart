@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  sanitizeState, sanitizeMember, sanitizeChore, cleanText, migrateLegacy, parseImport, exportPayload,
+  householdSignature, mondayOf, addDays, LIMITS, MAX_IMPORT_BYTES,
+} from '../src/state.js';
+import { planWeek } from '../src/planner.js';
+
+test('cleanText strips control and bidi characters and caps length', () => {
+  assert.equal(cleanText('  a\u0000b‮c d  '), 'abcd');
+  assert.equal(cleanText('x'.repeat(500)).length, LIMITS.nameLength);
+  assert.equal(cleanText(42), '');
+});
+
+test('members: invalid input is rejected, defaults are filled', () => {
+  assert.equal(sanitizeMember({ name: '', age: 10 }), null);
+  assert.equal(sanitizeMember({ name: 'A', age: 1 }), null);
+  assert.equal(sanitizeMember({ name: 'A', age: 9.5 }), null);
+  assert.equal(sanitizeMember({ name: 'A', age: '10; DROP' }), null);
+  const m = sanitizeMember({ name: 'A', age: 10, id: '../../evil' });
+  assert.equal(m.days.length, 7);
+  assert.ok(m.minutesPerDay > 0);
+  assert.notEqual(m.id, '../../evil');
+});
+
+test('chores: out-of-range numbers are rejected', () => {
+  assert.equal(sanitizeChore({ name: 'X', minutes: 0, timesPerWeek: 1, minAge: 2 }), null);
+  assert.equal(sanitizeChore({ name: 'X', minutes: 10, timesPerWeek: 8, minAge: 2 }), null);
+  assert.equal(sanitizeChore({ name: 'X', minutes: 10, timesPerWeek: 1, minAge: 30 }), null);
+  assert.ok(sanitizeChore({ name: 'X', minutes: 10, timesPerWeek: 1, minAge: 2 }));
+});
+
+test('state: limits are enforced and duplicates dropped', () => {
+  const members = Array.from({ length: 50 }, (_, i) => ({ id: `m${i}`, name: `M${i}`, age: 20 }));
+  const state = sanitizeState({ members: [...members, members[0]], chores: 'nope', plan: { weekStart: 'bad' } });
+  assert.equal(state.members.length, LIMITS.members);
+  assert.deepEqual(state.chores, []);
+  assert.equal(state.plan, null);
+  assert.deepEqual(sanitizeState(null).members, []);
+  assert.deepEqual(sanitizeState('x').members, []);
+});
+
+test('state: plan assignments pointing at removed people or chores are cleaned', () => {
+  const raw = {
+    members: [{ id: 'a', name: 'A', age: 30 }],
+    chores: [{ id: 'c', name: 'C', minutes: 5, timesPerWeek: 7, minAge: 2 }],
+  };
+  const state = sanitizeState(raw);
+  const plan = planWeek(state.members, state.chores);
+  plan.push({ id: 'ghost@1', choreId: 'ghost', day: 1, memberId: 'a' });
+  plan.push({ id: 'c@9', choreId: 'c', day: 9, memberId: 'a' });
+  const cleaned = sanitizeState({ ...raw, members: [], plan: { weekStart: '2026-12-07', assignments: plan } });
+  assert.equal(cleaned.plan.assignments.length, 7);
+  assert.ok(cleaned.plan.assignments.every((a) => a.memberId === null));
+});
+
+test('legacy charts from the original generator migrate to members', () => {
+  const legacy = JSON.stringify([{ name: 'Ava', age: 7, chores: [] }, { name: '<b>x</b>', age: 'old' }]);
+  const members = migrateLegacy(legacy);
+  assert.equal(members.length, 1);
+  assert.equal(members[0].name, 'Ava');
+  assert.deepEqual(migrateLegacy('{not json'), []);
+});
+
+test('import: round trip works, junk is refused', () => {
+  const state = sanitizeState({ members: [{ id: 'a', name: 'A', age: 30 }], chores: [] });
+  const back = parseImport(exportPayload(state));
+  assert.equal(back.members[0].name, 'A');
+  assert.throws(() => parseImport('{'), /not valid JSON/);
+  assert.throws(() => parseImport(JSON.stringify({ app: 'other' })), /not exported/);
+  assert.throws(() => parseImport('x'.repeat(MAX_IMPORT_BYTES + 1)), /too large/);
+  assert.throws(() => parseImport(JSON.stringify({ app: 'intelligent-chore-planning', data: {} })), /no household/);
+  assert.doesNotThrow(() => parseImport(JSON.stringify({ app: 'intelligent-chore-planning', data: { members: [{ name: 'A', age: 5, __proto__: { polluted: 1 } }] } })));
+  assert.equal({}.polluted, undefined);
+});
+
+test('signature changes when the household changes', () => {
+  const a = sanitizeState({ members: [{ id: 'a', name: 'A', age: 30 }] });
+  const b = sanitizeState({ members: [{ id: 'a', name: 'A', age: 31 }] });
+  assert.notEqual(householdSignature(a), householdSignature(b));
+});
+
+test('week helpers', () => {
+  assert.equal(mondayOf(new Date(2026, 11, 9)), '2026-12-07');
+  assert.equal(mondayOf(new Date(2026, 11, 13)), '2026-12-07');
+  assert.equal(addDays('2026-12-28', 7), '2027-01-04');
+});
+
+test('signature ignores key order and names', () => {
+  const a = { members: [{ id: 'a', name: 'A', age: 30, minutesPerDay: 60, days: new Array(7).fill(true) }], chores: [{ id: 'c', name: 'C', minutes: 5, timesPerWeek: 1, minAge: 2 }] };
+  const b = { chores: [{ minAge: 2, timesPerWeek: 1, minutes: 5, name: 'Renamed', id: 'c' }], members: [{ days: new Array(7).fill(true), minutesPerDay: 60, age: 30, name: 'B', id: 'a' }] };
+  assert.equal(householdSignature(a), householdSignature(b));
+});

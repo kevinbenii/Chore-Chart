@@ -9,10 +9,16 @@
   />
   <meta name="author" content="Kevin Beni" />
   <meta name="theme-color" content="#0f172a" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests"
+  />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
 
-  <title>Chore Charts and Cognitive Development</title>
+  <title>Intelligent Chore Planning | Chore Charts and Cognitive Development</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
-  <script src="script.js" defer></script>
+  <script type="module" src="src/app.js"></script>
 </head>
 
 <body>
@@ -37,11 +43,12 @@
         <li>CSS</li>
         <li>JavaScript</li>
         <li>Responsive Design</li>
+        <li>Scheduling Algorithm</li>
         <li>Local Storage</li>
       </ul>
 
       <div class="hero-actions" aria-label="Featured project links">
-        <a class="btn btn-primary" href="#generator">Try the Generator</a>
+        <a class="btn btn-primary" href="#generator">Try the Planner</a>
         <span class="link-separator" aria-hidden="true">|</span>
         <a class="btn btn-secondary" href="#sources">View Sources</a>
       </div>
@@ -61,7 +68,7 @@
       <li><a href="#theory">Theory</a></li>
       <li><a href="#family-strategies">Family Strategies</a></li>
       <li><a href="#faq">FAQ</a></li>
-      <li><a href="#generator">Chart Generator</a></li>
+      <li><a href="#generator">Planner</a></li>
       <li><a href="#sources">Sources</a></li>
     </ul>
   </nav>
@@ -87,10 +94,10 @@
       </p>
 
       <p>
-        The project combines educational content with an interactive chore chart generator. Users can learn about
-        child development while creating personalized chore suggestions based on age. The application demonstrates
-        front-end development skills through semantic HTML, responsive CSS, JavaScript, DOM manipulation, input
-        validation, and browser-based local storage.
+        The project combines educational content with an interactive household chore planner. Families can learn
+        about child development, then build a fair weekly chore schedule that matches each person’s age, availability,
+        and time. The planner uses a scheduling algorithm that balances workload, rotates chores from week to week,
+        and tracks completion, all in the browser with no account and no server.
       </p>
     </section>
 
@@ -172,17 +179,17 @@
         <li class="callout process-card">
           <div class="process-card-heading">
             <span class="step-number" aria-hidden="true">02</span>
-            <h3>Enter Information</h3>
+            <h3>Describe the Household</h3>
           </div>
-          <p>Enter a child’s name and age using the accessible chore chart form.</p>
+          <p>Add each person’s age, the days they are home, and how long they can help, then add chores or use the starter list.</p>
         </li>
 
         <li class="callout process-card">
           <div class="process-card-heading">
             <span class="step-number" aria-hidden="true">03</span>
-            <h3>Generate and Save</h3>
+            <h3>Plan, Track, Rotate</h3>
           </div>
-          <p>JavaScript uses the child’s age to select an appropriate chore group, displays the chart, and saves it to the browser’s local storage.</p>
+          <p>The planner assigns every chore fairly, you tick chores off during the week, and next week’s plan rotates who does what.</p>
         </li>
       </ol>
     </section>
@@ -442,89 +449,118 @@
       </details>
     </section>
 
-    <!-- Interactive Generator -->
+    <!-- Interactive Planner -->
     <section id="generator" class="card reveal" aria-labelledby="generator-title">
       <div class="section-heading">
         <p class="section-kicker">Interactive Application</p>
-        <h2 id="generator-title">Chore Chart Generator</h2>
+        <h2 id="generator-title">Household Chore Planner</h2>
       </div>
 
-      <p class="muted">
-        Enter a child’s name and age to generate a personalized list of age-appropriate chores. Saved charts
-        remain in this browser until you remove them or clear the browser’s local storage.
+      <p class="muted" id="generator-description">
+        Add the people in your household and the chores you share. The planner builds a fair weekly schedule that
+        respects each person’s age, the days they are home, and how many minutes a day they can help. Tick chores off
+        as they are done. Everything stays in this browser; nothing is sent anywhere.
       </p>
 
-      <div class="form-shell">
+      <div class="planner-setup">
         <div class="form-card">
-          <form id="choreForm">
-            <div class="form-group">
-              <label for="name">Child’s Name</label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                placeholder="Enter a name"
-                autocomplete="name"
-                maxlength="40"
-                required
-              />
+          <h3 class="panel-title">1. Household</h3>
+          <form id="memberForm" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="memberName">Name</label>
+                <input id="memberName" name="memberName" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Ava" required />
+              </div>
+              <div class="form-group form-group-small">
+                <label for="memberAge">Age</label>
+                <input id="memberAge" name="memberAge" type="number" min="2" max="120" step="1" inputmode="numeric" placeholder="2–120" required />
+              </div>
+              <div class="form-group form-group-small">
+                <label for="memberMinutes">Min/day</label>
+                <input id="memberMinutes" name="memberMinutes" type="number" min="5" max="240" step="5" inputmode="numeric" placeholder="auto" />
+              </div>
             </div>
-
-            <div class="form-group">
-              <label for="age">Child’s Age</label>
-              <input
-                id="age"
-                name="age"
-                type="number"
-                min="2"
-                max="18"
-                step="1"
-                inputmode="numeric"
-                placeholder="Enter an age from 2 to 18"
-                required
-              />
-            </div>
-
+            <fieldset class="day-picker">
+              <legend>Days available</legend>
+              <div id="memberDays" class="day-options"></div>
+            </fieldset>
             <div class="button-row">
-              <button type="submit" class="btn btn-primary">Add to Chart</button>
-              <button type="button" id="clearBtn" class="btn btn-secondary">Clear All</button>
-              <button type="button" id="printBtn" class="btn btn-secondary">Print Charts</button>
+              <button type="submit" class="btn btn-primary">Add person</button>
             </div>
           </form>
-
-          <p class="input-note">
-            The suggestions are educational examples. Adults should adjust each chore to account for the child’s maturity,
-            abilities, supervision needs, and the safety requirements of the task.
-          </p>
+          <ul id="memberList" class="entity-list" aria-label="Household members"></ul>
         </div>
 
-        <div class="chart-shell" role="region" aria-label="Generated chore charts" aria-live="polite">
-          <div id="chartOutput" class="empty-state">No children have been added yet.</div>
+        <div class="form-card">
+          <h3 class="panel-title">2. Chores</h3>
+          <form id="choreForm" novalidate>
+            <div class="form-group">
+              <label for="choreName">Chore</label>
+              <input id="choreName" name="choreName" type="text" maxlength="40" autocomplete="off" placeholder="e.g. Feed the dog" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group form-group-small">
+                <label for="choreMinutes">Minutes</label>
+                <input id="choreMinutes" name="choreMinutes" type="number" min="1" max="180" step="1" inputmode="numeric" placeholder="10" required />
+              </div>
+              <div class="form-group form-group-small">
+                <label for="choreTimes">Times/week</label>
+                <input id="choreTimes" name="choreTimes" type="number" min="1" max="7" step="1" inputmode="numeric" placeholder="1–7" required />
+              </div>
+              <div class="form-group form-group-small">
+                <label for="choreMinAge">Min age</label>
+                <input id="choreMinAge" name="choreMinAge" type="number" min="2" max="18" step="1" inputmode="numeric" placeholder="2–18" required />
+              </div>
+            </div>
+            <div class="button-row">
+              <button type="submit" class="btn btn-primary">Add chore</button>
+              <button type="button" id="starterBtn" class="btn btn-secondary">Add starter chores</button>
+            </div>
+          </form>
+          <ul id="choreList" class="entity-list" aria-label="Chores"></ul>
         </div>
       </div>
+
+      <div class="planner-actions" aria-label="Plan actions">
+        <button type="button" id="planBtn" class="btn btn-primary">Plan this week</button>
+        <button type="button" id="nextWeekBtn" class="btn btn-secondary">Plan next week (rotate)</button>
+        <button type="button" id="printBtn" class="btn btn-secondary">Print</button>
+        <button type="button" id="exportBtn" class="btn btn-secondary">Export</button>
+        <label class="btn btn-secondary file-button" for="importInput">Import</label>
+        <input id="importInput" class="visually-hidden" type="file" accept="application/json,.json" />
+        <button type="button" id="demoBtn" class="btn btn-secondary">Load sample family</button>
+        <button type="button" id="resetBtn" class="btn btn-danger">Reset</button>
+      </div>
+
+      <div id="planOutput" class="plan-output" role="region" aria-label="Weekly plan" aria-live="polite"></div>
+
+      <p class="input-note">
+        Suggestions are examples only. Adults should adjust each chore for the child’s maturity, abilities,
+        supervision needs, and safety.
+      </p>
     </section>
 
     <!-- Technical Learning -->
     <section id="technical-learning" class="card reveal" aria-labelledby="technical-title">
       <div class="section-heading">
         <p class="section-kicker">Programming Skills</p>
-        <h2 id="technical-title">What the Interactive Generator Demonstrates</h2>
+        <h2 id="technical-title">What the Planner Demonstrates</h2>
       </div>
 
       <div class="tri-col">
         <article class="callout">
-          <h3>Conditional Logic</h3>
-          <p>JavaScript uses a child’s age to select an age-appropriate chore group.</p>
+          <h3>Allocation Algorithm</h3>
+          <p>A greedy pass staffs the hardest chores first, then local search moves and swaps chores to balance everyone’s share of their free time, without breaking age, availability, or time limits.</p>
         </article>
 
         <article class="callout">
-          <h3>DOM Manipulation</h3>
-          <p>The application creates, updates, and removes chart elements without reloading the page.</p>
+          <h3>Tested Logic</h3>
+          <p>The planning engine is plain JavaScript modules with automated tests and a benchmark against a classic rotating chore chart.</p>
         </article>
 
         <article class="callout">
-          <h3>Local Storage</h3>
-          <p>Generated charts are stored in the browser so they remain available after the page is reopened.</p>
+          <h3>Private by Design</h3>
+          <p>Plans live in the browser’s local storage. Saved and imported data is validated, and a strict Content Security Policy blocks third-party scripts.</p>
         </article>
       </div>
     </section>
@@ -601,6 +637,13 @@
     <div class="container">
       <p><strong>Senior Mastery Project</strong> — Designed and developed by Kevin Beni.</p>
       <p>Empowering children to grow through structured responsibility, one chore at a time.</p>
+      <p class="footer-links">
+        <a href="https://github.com/kevinbenii/Chore-Chart" rel="noopener noreferrer">Source</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/kevinbenii/Chore-Chart/blob/main/LEGAL.md" rel="noopener noreferrer">Legal and privacy</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/kevinbenii/Chore-Chart/blob/main/SECURITY.md" rel="noopener noreferrer">Security</a>
+      </p>
     </div>
   </footer>
 
