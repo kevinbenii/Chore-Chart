@@ -2,17 +2,17 @@
    1. DESIGN TOKENS
    ========================================================== */
 :root {
-  --color-background: #081225;
-  --color-background-alt: #0f1d38;
-  --color-surface: rgba(17, 30, 58, 0.88);
-  --color-surface-strong: #13254a;
-  --color-primary: #4f8df7;
-  --color-primary-hover: #2f70df;
-  --color-accent: #f6c945;
-  --color-text: #edf4ff;
-  --color-muted: #b6c5df;
+  --color-background: #0b1220;
+  --color-background-alt: #111a2e;
+  --color-surface: rgba(20, 29, 47, 0.9);
+  --color-surface-strong: #18233b;
+  --color-primary: #2dd4bf;
+  --color-primary-hover: #5eead4;
+  --color-accent: #5eead4;
+  --color-text: #eef2f8;
+  --color-muted: #aab6c8;
   --color-border: rgba(255, 255, 255, 0.12);
-  --color-focus: rgba(246, 201, 69, 0.6);
+  --color-focus: rgba(94, 234, 212, 0.7);
   --shadow-card: 0 20px 50px rgba(0, 0, 0, 0.28);
   --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.18);
   --radius-large: 20px;
@@ -40,13 +40,15 @@ body {
   margin: 0;
   overflow-x: hidden;
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
   color: var(--color-text);
   line-height: 1.65;
   background:
-    radial-gradient(circle at 50% -10%, rgba(36, 92, 190, 0.68), transparent 38rem),
-    linear-gradient(180deg, #0d1b36 0%, var(--color-background) 55%, #060d1b 100%);
+    radial-gradient(circle at 50% -10%, rgba(20, 184, 166, 0.30), transparent 38rem),
+    linear-gradient(180deg, #0d1526 0%, var(--color-background) 55%, #080d18 100%);
 }
 
 button,
@@ -97,7 +99,7 @@ section[id] {
 }
 
 ::selection {
-  color: #081225;
+  color: #0b1220;
   background: var(--color-accent);
 }
 
@@ -116,7 +118,7 @@ section[id] {
   z-index: 999;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-small);
-  color: #081225;
+  color: #0b1220;
   font-weight: 800;
   background: var(--color-accent);
   transform: translateY(-160%);
@@ -163,7 +165,7 @@ section[id] {
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: #d7e4fa;
+  color: #d5f5ef;
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -199,7 +201,7 @@ h1 {
   margin: 1.35rem 0 0;
   padding: 0;
   list-style: none;
-  color: #dce8fb;
+  color: #dbe4f0;
   font-size: 0.91rem;
   font-weight: 700;
   letter-spacing: 0.015em;
@@ -211,12 +213,17 @@ h1 {
   white-space: nowrap;
 }
 
-.technology-list li:not(:last-child)::after {
-  content: "|";
-  margin-inline: 0.75rem;
-  color: var(--color-accent);
-  font-weight: 800;
-  opacity: 0.92;
+.technology-list {
+  gap: 0.5rem;
+}
+
+.technology-list li {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  background: rgba(45, 212, 191, 0.08);
+  font-size: 0.84rem;
+  font-weight: 650;
 }
 
 .hero-actions {
@@ -269,9 +276,9 @@ input:focus-visible {
 }
 
 .btn-primary {
-  color: #ffffff;
-  background: var(--color-primary);
-  box-shadow: 0 10px 24px rgba(79, 141, 247, 0.25);
+  color: #042f2e;
+  background: linear-gradient(135deg, #5eead4, var(--color-primary));
+  box-shadow: 0 10px 24px rgba(45, 212, 191, 0.25);
 }
 
 .btn-primary:hover {
@@ -297,7 +304,7 @@ input:focus-visible {
   top: 0;
   z-index: 100;
   border-bottom: 1px solid var(--color-border);
-  background: rgba(8, 18, 37, 0.88);
+  background: rgba(11, 18, 32, 0.86);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
   backdrop-filter: blur(14px);
 }
@@ -318,13 +325,7 @@ input:focus-visible {
   align-items: center;
 }
 
-.nav-inner li:not(:last-child)::after {
-  content: "|";
-  margin-inline: 0.18rem;
-  color: rgba(246, 201, 69, 0.82);
-  font-weight: 800;
-  user-select: none;
-}
+
 
 .nav-inner a {
   display: inline-flex;
@@ -333,7 +334,7 @@ input:focus-visible {
   padding: 0.45rem 0.62rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  color: #e4edfc;
+  color: #e2e8f2;
   font-size: 0.91rem;
   font-weight: 650;
   transition:
@@ -344,8 +345,8 @@ input:focus-visible {
 
 .nav-inner a:hover {
   color: #ffffff;
-  border-color: rgba(79, 141, 247, 0.35);
-  background: rgba(79, 141, 247, 0.15);
+  border-color: rgba(45, 212, 191, 0.35);
+  background: rgba(45, 212, 191, 0.15);
 }
 
 /* ==========================================================
@@ -413,15 +414,15 @@ input:focus-visible {
 .callout {
   height: 100%;
   padding: 1.05rem;
-  border: 1px solid rgba(246, 201, 69, 0.22);
+  border: 1px solid rgba(94, 234, 212, 0.22);
   border-radius: var(--radius-medium);
-  background: linear-gradient(145deg, rgba(246, 201, 69, 0.1), rgba(246, 201, 69, 0.045));
+  background: linear-gradient(145deg, rgba(94, 234, 212, 0.1), rgba(94, 234, 212, 0.045));
   box-shadow: var(--shadow-soft);
 }
 
 .callout h3 {
   margin-bottom: 0.55rem;
-  color: #fff1af;
+  color: #ccfbf1;
   font-size: 1.08rem;
 }
 
@@ -475,12 +476,12 @@ input:focus-visible {
   height: 2.5rem;
   place-items: center;
   border-radius: 50%;
-  color: #081225;
+  color: #0b1220;
   font-size: 0.86rem;
   font-weight: 900;
   line-height: 1;
   background: var(--color-accent);
-  box-shadow: 0 8px 18px rgba(246, 201, 69, 0.2);
+  box-shadow: 0 8px 18px rgba(94, 234, 212, 0.2);
 }
 
 .process-card-heading h3 {
@@ -504,7 +505,7 @@ input:focus-visible {
   padding: 1.2rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  background: linear-gradient(150deg, rgba(33, 64, 124, 0.72), rgba(16, 34, 68, 0.82));
+  background: linear-gradient(150deg, rgba(19, 78, 74, 0.55), rgba(18, 27, 45, 0.86));
   box-shadow: var(--shadow-soft);
 }
 
@@ -567,12 +568,12 @@ input:focus-visible {
 }
 
 .faq summary:hover {
-  background: rgba(79, 141, 247, 0.1);
+  background: rgba(45, 212, 191, 0.1);
 }
 
 .faq details[open] summary {
   border-bottom: 1px solid var(--color-border);
-  background: rgba(79, 141, 247, 0.1);
+  background: rgba(45, 212, 191, 0.1);
 }
 
 .faq details p {
@@ -670,9 +671,9 @@ input:focus-visible {
 .child-card {
   position: relative;
   padding: 1rem;
-  border: 1px solid rgba(79, 141, 247, 0.26);
+  border: 1px solid rgba(45, 212, 191, 0.26);
   border-radius: var(--radius-medium);
-  background: linear-gradient(145deg, rgba(79, 141, 247, 0.14), rgba(79, 141, 247, 0.06));
+  background: linear-gradient(145deg, rgba(45, 212, 191, 0.14), rgba(45, 212, 191, 0.06));
 }
 
 .child-card + .child-card {
@@ -704,10 +705,10 @@ input:focus-visible {
   margin-bottom: 0.6rem;
   padding: 0.24rem 0.58rem;
   border-radius: 999px;
-  color: #fff0a6;
+  color: #ccfbf1;
   font-size: 0.78rem;
   font-weight: 800;
-  background: rgba(246, 201, 69, 0.14);
+  background: rgba(94, 234, 212, 0.14);
 }
 
 /* ==========================================================
@@ -726,7 +727,7 @@ input:focus-visible {
   color: #ffe77d;
   font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: rgba(255, 231, 125, 0.45);
+  text-decoration-color: rgba(153, 246, 228, 0.45);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
 }
@@ -1055,7 +1056,7 @@ input:focus-visible {
 }
 
 .process-card h3 {
-  color: #fff1af;
+  color: #ccfbf1;
 }
 
 .stage-grid {
@@ -1096,7 +1097,7 @@ input:focus-visible {
   border-left: 3px solid var(--color-accent);
   border-radius: 0 var(--radius-small) var(--radius-small) 0;
   color: var(--color-muted);
-  background: rgba(246, 201, 69, 0.065);
+  background: rgba(94, 234, 212, 0.065);
 }
 
 .citation {
@@ -1256,8 +1257,8 @@ input:focus-visible {
 .plan-warning {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-small);
-  color: #fff0a6;
-  background: rgba(246, 201, 69, 0.14);
+  color: #ccfbf1;
+  background: rgba(94, 234, 212, 0.14);
 }
 
 .plan-stats {
@@ -1274,9 +1275,9 @@ input:focus-visible {
 
 .member-card {
   padding: 0.75rem;
-  border: 1px solid rgba(79, 141, 247, 0.26);
+  border: 1px solid rgba(45, 212, 191, 0.26);
   border-radius: var(--radius-medium);
-  background: rgba(79, 141, 247, 0.08);
+  background: rgba(45, 212, 191, 0.08);
 }
 
 .member-card h4 {
@@ -1291,8 +1292,29 @@ input:focus-visible {
 
 .member-card progress {
   width: 100%;
-  height: 0.6rem;
+  height: 0.5rem;
+  -webkit-appearance: none;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
   accent-color: var(--color-accent);
+}
+
+.member-card progress::-webkit-progress-bar {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.member-card progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #5eead4, #2dd4bf);
+  border-radius: 999px;
+}
+
+.member-card progress::-moz-progress-bar {
+  background: linear-gradient(90deg, #5eead4, #2dd4bf);
+  border-radius: 999px;
 }
 
 .member-done {
@@ -1441,5 +1463,131 @@ input:focus-visible {
     color: #111111;
     background: #ffffff;
     appearance: none;
+  }
+}
+
+/* ==========================================================
+   PORTFOLIO REDESIGN (kb design system, teal accent)
+   ========================================================== */
+h1 {
+  background: linear-gradient(180deg, #ffffff 30%, #a7f3d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  max-width: 860px;
+  margin: 2.25rem auto 0;
+  padding: 0;
+}
+
+.hero-stats div {
+  position: relative;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: rgba(255, 255, 255, 0.035);
+  text-align: left;
+  overflow: hidden;
+}
+
+.hero-stats div::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--color-primary);
+}
+
+.hero-stats dt {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.hero-stats dd {
+  margin: 0 0 0.15rem;
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.section-kicker,
+.eyebrow {
+  color: var(--color-accent);
+}
+
+/* Section nav: one scrollable line on phones instead of five wrapped rows */
+@media (max-width: 760px) {
+  .nav-inner {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-inline: 1rem;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+
+  .nav-inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-inner a {
+    white-space: nowrap;
+  }
+
+  .hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .kb-header,
+  .kb-footer,
+  .hero-stats {
+    display: none !important;
+  }
+}
+
+/* Planner actions: tidy two-column grid on phones, main action full width */
+@media (max-width: 600px) {
+  .planner-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+
+  .planner-actions .btn {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 0.6rem;
+    font-size: 0.92rem;
+  }
+
+  .planner-actions #planBtn,
+  .planner-actions #nextWeekBtn {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .member-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .member-card h4 {
+    font-size: 1rem;
   }
 }
