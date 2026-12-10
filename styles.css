@@ -1596,3 +1596,19 @@ h1 {
 .plan-filter { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 .plan-filter .assign-select { width: auto; min-width: 10rem; }
 @media print { .plan-filter { display: none !important; } }
+
+/* Share links: one person's read-only list */
+.plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.share-box:empty { display: none; }
+.share-box { display: grid; gap: 6px; width: 100%; }
+.share-url { width: 100%; font: inherit; font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(148, 163, 184, 0.08); color: inherit; }
+.share-note { margin: 0; font-size: 0.82rem; opacity: 0.75; }
+body.shared-view .site-main > section:not(#sharedView),
+body.shared-view .hero { display: none !important; }
+.shared-card .week-grid { margin-top: 16px; }
+.shared-kicker { margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8b7cf0; }
+.shared-card h2 { margin: 0 0 4px; }
+.shared-done { margin-left: auto; font-size: 0.75rem; font-weight: 700; color: #34c26b; }
+.shared-card .day-item { display: flex; align-items: center; gap: 8px; }
+.shared-actions { margin-top: 16px; display: flex; gap: 10px; }
+@media print { .share-btn, .share-box { display: none !important; } }

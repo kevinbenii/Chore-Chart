@@ -19,6 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
+import { SHARE_PREFIX, encodeShare, decodeShare, shareItems } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -362,9 +363,12 @@ function renderPlan() {
     renderPlan();
     document.getElementById('planFilter')?.focus();
   });
+  const shareBtn = focus ? el('button', { className: 'btn btn-secondary share-btn', text: `Share ${focus.name}'s list`, attrs: { type: 'button' } }) : null;
+  shareBtn?.addEventListener('click', () => shareList(focus));
   const header = el('div', { className: 'plan-header' }, [
     el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
-    el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]),
+    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn]),
+    el('div', { className: 'share-box', attrs: { id: 'shareBox' } }),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
       : null,
@@ -413,6 +417,65 @@ function renderPlan() {
   out.replaceChildren(header, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
 }
 
+/* ---------- read-only share links ---------- */
+async function shareList(member) {
+  const items = shareItems(state.plan, state.chores, member.id);
+  if (items.length === 0) return showToast(`${member.name} has no chores this week.`, 'error');
+  const url = `${location.origin}${location.pathname}${encodeShare({ name: member.name, weekStart: state.plan.weekStart, items })}`;
+  const box = document.getElementById('shareBox');
+  const field = el('input', { className: 'share-url', attrs: { type: 'text', readonly: '', 'aria-label': `Share link for ${member.name}` } });
+  field.value = url;
+  box?.replaceChildren(field, el('p', { className: 'share-note', text: `Anyone with this link can see ${member.name}'s chores for this week. The list lives in the link itself; nothing is uploaded.` }));
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('Share link copied.');
+  } catch {
+    field.focus();
+    field.select();
+    showToast('Copy the link from the box below the plan header.');
+  }
+}
+
+function renderSharedView(shared) {
+  document.getElementById('sharedView')?.remove();
+  document.body.classList.toggle('shared-view', Boolean(shared));
+  if (!shared) return;
+  const totalMinutes = shared.items.reduce((sum, item) => sum + item.minutes, 0);
+  const days = DAYS.map((dayName, day) => {
+    const items = shared.items.filter((item) => item.day === day);
+    const list = el('ul', { className: 'day-list' });
+    for (const item of items) {
+      list.append(el('li', { className: `day-item${item.done ? ' is-done' : ''}` }, [
+        el('span', { text: `${item.chore} (${item.minutes} min)` }),
+        item.done ? el('span', { className: 'shared-done', text: 'Done' }) : null,
+      ]));
+    }
+    if (items.length === 0) list.append(el('li', { className: 'day-empty', text: 'No chores' }));
+    return el('section', { className: 'day-column', attrs: { 'aria-label': dayName } }, [el('h4', { text: dayName }), list]);
+  });
+  const back = el('button', { className: 'btn btn-secondary', text: 'Open the planner', attrs: { type: 'button' } });
+  back.addEventListener('click', () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    renderSharedView(null);
+  });
+  const view = el('section', { className: 'card shared-card', attrs: { id: 'sharedView', 'aria-labelledby': 'shared-title' } }, [
+    el('p', { className: 'shared-kicker', text: 'Shared chore list (read only)' }),
+    el('h2', { text: `${shared.name}'s chores`, attrs: { id: 'shared-title' } }),
+    el('p', { className: 'muted', text: `Week of ${formatWeek(shared.weekStart)} \u00b7 ${shared.items.length} chores \u00b7 ${totalMinutes} min in total` }),
+    el('div', { className: 'week-grid' }, days),
+    el('div', { className: 'shared-actions' }, [back]),
+  ]);
+  document.getElementById('main-content').prepend(view);
+  view.scrollIntoView();
+}
+
+function checkShareLink() {
+  if (!location.hash.startsWith(SHARE_PREFIX)) return renderSharedView(null);
+  const shared = decodeShare(location.hash);
+  if (!shared) showToast('This share link is broken or incomplete.', 'error');
+  renderSharedView(shared);
+}
+
 function render() {
   renderMembers();
   renderChores();
@@ -436,4 +499,6 @@ els.exportBtn.addEventListener('click', exportPlan);
 els.importInput.addEventListener('change', importPlan);
 els.demoBtn.addEventListener('click', loadDemo);
 els.resetBtn.addEventListener('click', resetAll);
+window.addEventListener('hashchange', checkShareLink);
 render();
+checkShareLink();
