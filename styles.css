@@ -2,17 +2,17 @@
    1. DESIGN TOKENS
    ========================================================== */
 :root {
-  --color-background: #0b1220;
-  --color-background-alt: #111a2e;
-  --color-surface: rgba(20, 29, 47, 0.9);
-  --color-surface-strong: #18233b;
-  --color-primary: #2dd4bf;
-  --color-primary-hover: #5eead4;
-  --color-accent: #5eead4;
-  --color-text: #eef2f8;
-  --color-muted: #aab6c8;
+  --color-background: #050505;
+  --color-background-alt: #0d0d0f;
+  --color-surface: rgba(15, 15, 17, 0.9);
+  --color-surface-strong: #18181b;
+  --color-primary: #f5f5f5;
+  --color-primary-hover: #ffffff;
+  --color-accent: #ffffff;
+  --color-text: #f5f5f5;
+  --color-muted: #a1a1aa;
   --color-border: rgba(255, 255, 255, 0.12);
-  --color-focus: rgba(94, 234, 212, 0.7);
+  --color-focus: rgba(255, 255, 255, 0.7);
   --shadow-card: 0 20px 50px rgba(0, 0, 0, 0.28);
   --shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.18);
   --radius-large: 20px;
@@ -47,8 +47,8 @@ body {
   color: var(--color-text);
   line-height: 1.65;
   background:
-    radial-gradient(circle at 50% -10%, rgba(20, 184, 166, 0.30), transparent 38rem),
-    linear-gradient(180deg, #0d1526 0%, var(--color-background) 55%, #080d18 100%);
+    radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.08), transparent 38rem),
+    linear-gradient(180deg, #0a0a0a 0%, var(--color-background) 55%, #030303 100%);
 }
 
 button,
@@ -99,7 +99,7 @@ section[id] {
 }
 
 ::selection {
-  color: #0b1220;
+  color: #050505;
   background: var(--color-accent);
 }
 
@@ -118,7 +118,7 @@ section[id] {
   z-index: 999;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-small);
-  color: #0b1220;
+  color: #050505;
   font-weight: 800;
   background: var(--color-accent);
   transform: translateY(-160%);
@@ -165,7 +165,7 @@ section[id] {
   padding: 0.35rem 0.8rem;
   border: 1px solid var(--color-border);
   border-radius: 999px;
-  color: #d5f5ef;
+  color: #e4e4e7;
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -201,7 +201,7 @@ h1 {
   margin: 1.35rem 0 0;
   padding: 0;
   list-style: none;
-  color: #dbe4f0;
+  color: #e4e4e7;
   font-size: 0.91rem;
   font-weight: 700;
   letter-spacing: 0.015em;
@@ -220,8 +220,8 @@ h1 {
 .technology-list li {
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgba(94, 234, 212, 0.28);
-  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
   font-size: 0.84rem;
   font-weight: 650;
 }
@@ -276,9 +276,9 @@ input:focus-visible {
 }
 
 .btn-primary {
-  color: #042f2e;
-  background: linear-gradient(135deg, #5eead4, var(--color-primary));
-  box-shadow: 0 10px 24px rgba(45, 212, 191, 0.25);
+  color: #0a0a0a;
+  background: linear-gradient(135deg, #ffffff, var(--color-primary));
+  box-shadow: 0 10px 24px rgba(255, 255, 255, 0.25);
 }
 
 .btn-primary:hover {
@@ -304,7 +304,7 @@ input:focus-visible {
   top: 0;
   z-index: 100;
   border-bottom: 1px solid var(--color-border);
-  background: rgba(11, 18, 32, 0.86);
+  background: rgba(5, 5, 5, 0.86);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
   backdrop-filter: blur(14px);
 }
@@ -334,7 +334,7 @@ input:focus-visible {
   padding: 0.45rem 0.62rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  color: #e2e8f2;
+  color: #e4e4e7;
   font-size: 0.91rem;
   font-weight: 650;
   transition:
@@ -345,8 +345,8 @@ input:focus-visible {
 
 .nav-inner a:hover {
   color: #ffffff;
-  border-color: rgba(45, 212, 191, 0.35);
-  background: rgba(45, 212, 191, 0.15);
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 /* ==========================================================
@@ -414,15 +414,15 @@ input:focus-visible {
 .callout {
   height: 100%;
   padding: 1.05rem;
-  border: 1px solid rgba(94, 234, 212, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--radius-medium);
-  background: linear-gradient(145deg, rgba(94, 234, 212, 0.1), rgba(94, 234, 212, 0.045));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.045));
   box-shadow: var(--shadow-soft);
 }
 
 .callout h3 {
   margin-bottom: 0.55rem;
-  color: #ccfbf1;
+  color: #e4e4e7;
   font-size: 1.08rem;
 }
 
@@ -476,12 +476,12 @@ input:focus-visible {
   height: 2.5rem;
   place-items: center;
   border-radius: 50%;
-  color: #0b1220;
+  color: #050505;
   font-size: 0.86rem;
   font-weight: 900;
   line-height: 1;
   background: var(--color-accent);
-  box-shadow: 0 8px 18px rgba(94, 234, 212, 0.2);
+  box-shadow: 0 8px 18px rgba(255, 255, 255, 0.2);
 }
 
 .process-card-heading h3 {
@@ -505,7 +505,7 @@ input:focus-visible {
   padding: 1.2rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  background: linear-gradient(150deg, rgba(19, 78, 74, 0.55), rgba(18, 27, 45, 0.86));
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.06), rgba(13, 13, 15, 0.86));
   box-shadow: var(--shadow-soft);
 }
 
@@ -568,12 +568,12 @@ input:focus-visible {
 }
 
 .faq summary:hover {
-  background: rgba(45, 212, 191, 0.1);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .faq details[open] summary {
   border-bottom: 1px solid var(--color-border);
-  background: rgba(45, 212, 191, 0.1);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .faq details p {
@@ -594,7 +594,7 @@ input:focus-visible {
 .chart-shell {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  background: rgba(7, 18, 39, 0.68);
+  background: rgba(10, 10, 12, 0.68);
 }
 
 .form-card {
@@ -619,7 +619,7 @@ input {
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--radius-small);
   color: #ffffff;
-  background: rgba(3, 11, 27, 0.78);
+  background: rgba(8, 8, 10, 0.78);
   transition:
     border-color var(--transition),
     background-color var(--transition),
@@ -627,7 +627,7 @@ input {
 }
 
 input::placeholder {
-  color: #8495b2;
+  color: #8a8a93;
 }
 
 input:hover {
@@ -636,7 +636,7 @@ input:hover {
 
 input:focus-visible {
   border-color: var(--color-accent);
-  background: rgba(3, 11, 27, 0.95);
+  background: rgba(8, 8, 10, 0.95);
 }
 
 .button-row {
@@ -671,9 +671,9 @@ input:focus-visible {
 .child-card {
   position: relative;
   padding: 1rem;
-  border: 1px solid rgba(45, 212, 191, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: var(--radius-medium);
-  background: linear-gradient(145deg, rgba(45, 212, 191, 0.14), rgba(45, 212, 191, 0.06));
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
 }
 
 .child-card + .child-card {
@@ -705,10 +705,10 @@ input:focus-visible {
   margin-bottom: 0.6rem;
   padding: 0.24rem 0.58rem;
   border-radius: 999px;
-  color: #ccfbf1;
+  color: #e4e4e7;
   font-size: 0.78rem;
   font-weight: 800;
-  background: rgba(94, 234, 212, 0.14);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 /* ==========================================================
@@ -727,7 +727,7 @@ input:focus-visible {
   color: #ffe77d;
   font-weight: 700;
   text-decoration: underline;
-  text-decoration-color: rgba(153, 246, 228, 0.45);
+  text-decoration-color: rgba(255, 255, 255, 0.45);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.22em;
 }
@@ -742,7 +742,7 @@ input:focus-visible {
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   text-align: center;
-  background: rgba(3, 9, 21, 0.48);
+  background: rgba(8, 8, 10, 0.48);
 }
 
 .site-footer p {
@@ -756,7 +756,7 @@ input:focus-visible {
 
 .footer-meta {
   margin-top: 0.65rem;
-  color: #8fa3c4;
+  color: #a1a1aa;
   font-size: 0.84rem;
 }
 
@@ -771,7 +771,7 @@ input:focus-visible {
   border-radius: var(--radius-small);
   color: #ffffff;
   font-weight: 700;
-  background: #162b52;
+  background: #1f1f23;
   box-shadow: var(--shadow-card);
   opacity: 0;
   pointer-events: none;
@@ -971,7 +971,7 @@ input:focus-visible {
 
 .child-card h4 {
   margin: 0 0 0.45rem;
-  color: #dce9ff;
+  color: #e4e4e7;
   font-size: 0.92rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -1056,7 +1056,7 @@ input:focus-visible {
 }
 
 .process-card h3 {
-  color: #ccfbf1;
+  color: #e4e4e7;
 }
 
 .stage-grid {
@@ -1097,7 +1097,7 @@ input:focus-visible {
   border-left: 3px solid var(--color-accent);
   border-radius: 0 var(--radius-small) var(--radius-small) 0;
   color: var(--color-muted);
-  background: rgba(94, 234, 212, 0.065);
+  background: rgba(255, 255, 255, 0.065);
 }
 
 .citation {
@@ -1247,7 +1247,7 @@ input:focus-visible {
   padding: 1rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  background: rgba(7, 18, 39, 0.68);
+  background: rgba(10, 10, 12, 0.68);
 }
 
 .plan-header h3 {
@@ -1258,8 +1258,8 @@ input:focus-visible {
 .plan-warning {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-small);
-  color: #ccfbf1;
-  background: rgba(94, 234, 212, 0.14);
+  color: #e4e4e7;
+  background: rgba(255, 255, 255, 0.14);
 }
 
 .plan-stats {
@@ -1276,9 +1276,9 @@ input:focus-visible {
 
 .member-card {
   padding: 0.75rem;
-  border: 1px solid rgba(45, 212, 191, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: var(--radius-medium);
-  background: rgba(45, 212, 191, 0.08);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .member-card h4 {
@@ -1309,12 +1309,12 @@ input:focus-visible {
 }
 
 .member-card progress::-webkit-progress-value {
-  background: linear-gradient(90deg, #5eead4, #2dd4bf);
+  background: linear-gradient(90deg, #ffffff, #f5f5f5);
   border-radius: 999px;
 }
 
 .member-card progress::-moz-progress-bar {
-  background: linear-gradient(90deg, #5eead4, #2dd4bf);
+  background: linear-gradient(90deg, #ffffff, #f5f5f5);
   border-radius: 999px;
 }
 
@@ -1393,7 +1393,7 @@ input:focus-visible {
   color: #ffffff;
   font: inherit;
   font-size: 0.78rem;
-  background: rgba(3, 11, 27, 0.9);
+  background: rgba(8, 8, 10, 0.9);
 }
 
 .open-reason {
@@ -1471,7 +1471,7 @@ input:focus-visible {
    PORTFOLIO REDESIGN (kb design system, teal accent)
    ========================================================== */
 h1 {
-  background: linear-gradient(180deg, #ffffff 30%, #a7f3d0);
+  background: linear-gradient(180deg, #ffffff 30%, #a3a3a3);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1602,12 +1602,12 @@ h1 {
 .plan-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .share-box:empty { display: none; }
 .share-box { display: grid; gap: 6px; width: 100%; }
-.share-url { width: 100%; font: inherit; font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(148, 163, 184, 0.08); color: inherit; }
+.share-url { width: 100%; font: inherit; font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(161, 161, 170, 0.4); background: rgba(161, 161, 170, 0.08); color: inherit; }
 .share-note { margin: 0; font-size: 0.82rem; opacity: 0.75; }
 body.shared-view .site-main > section:not(#sharedView),
 body.shared-view .hero { display: none !important; }
 .shared-card .week-grid { margin-top: 16px; }
-.shared-kicker { margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8b7cf0; }
+.shared-kicker { margin: 0 0 4px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #a1a1aa; }
 .shared-card h2 { margin: 0 0 4px; }
 .shared-done { margin-left: auto; font-size: 0.75rem; font-weight: 700; color: #34c26b; }
 .shared-card .day-item { display: flex; align-items: center; gap: 8px; }
