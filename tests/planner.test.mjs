@@ -115,3 +115,31 @@ test('assignmentsFor shows one person, or everyone for empty/unknown ids', () =>
   assert.equal(assignmentsFor(a, 'gone', members).length, 3);
   assert.equal(assignmentsFor(a, null).length, 3);
 });
+
+test('"rather not" preferences steer chores away without breaking rules', () => {
+  const members = family();
+  const chores = starters(members);
+  const base = planWeek(members, chores);
+  // Each person marks the chore they were given most often as "rather not".
+  for (const m of members) {
+    const counts = new Map();
+    for (const a of base.filter((x) => x.memberId === m.id)) counts.set(a.choreId, (counts.get(a.choreId) || 0) + 1);
+    const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+    m.avoid = top ? [top[0]] : [];
+  }
+  const before = planMetrics(members, chores, base);
+  const after = planWeek(members, chores);
+  const m2 = planMetrics(members, chores, after);
+  assert.deepEqual(validatePlan(members, chores, after), []);
+  assert.ok(m2.disliked < before.disliked, `disliked ${before.disliked} -> ${m2.disliked}`);
+  assert.equal(m2.unassigned, before.unassigned);
+  assert.ok(m2.shareSD <= before.shareSD + 0.05, 'fairness stays close');
+});
+
+test('a preference never leaves a chore unstaffed when only that person can do it', () => {
+  const members = [{ id: 'a', name: 'A', age: 30, minutesPerDay: 60, days: all, avoid: ['dish'] }];
+  const chores = [{ id: 'dish', name: 'Dishes', minutes: 15, minAge: 5, timesPerWeek: 3 }];
+  const plan = planWeek(members, chores);
+  assert.equal(plan.filter((a) => a.memberId === 'a').length, 3);
+  assert.equal(planMetrics(members, chores, plan).disliked, 3);
+});

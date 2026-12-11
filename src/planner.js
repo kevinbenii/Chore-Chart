@@ -9,6 +9,7 @@ export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const WEIGHTS = Object.freeze({
   variety: 0.01, // per extra repeat of the same chore by the same person this week
   rotation: 0.1, // per chore instance a person also had last week
+  preference: 0.15, // per chore instance a person marked "rather not"
 });
 
 /** Suggested daily time budget (minutes) for a household member of a given age. */
@@ -114,6 +115,10 @@ class Ledger {
     this.load = new Map(members.map((m) => [m.id, 0]));
     this.daily = new Map(members.map((m) => [m.id, new Array(7).fill(0)]));
     this.counts = new Map(); // `${memberId}|${choreId}` -> count this week
+    // Soft preferences: chores a member would rather not do. Never a hard rule.
+    this.avoid = new Set(
+      members.flatMap((m) => (Array.isArray(m.avoid) ? m.avoid : []).map((choreId) => `${m.id}|${choreId}`)),
+    );
     this.lastWeek = new Set(
       (history || []).filter((a) => a.memberId).map((a) => `${a.memberId}|${a.choreId}`),
     );
@@ -143,6 +148,7 @@ class Ledger {
       if (!key.startsWith(`${memberId}|`) || count <= 0) continue;
       penalty += WEIGHTS.variety * ((count * (count - 1)) / 2);
       if (this.lastWeek.has(key)) penalty += WEIGHTS.rotation * count;
+      if (this.avoid.has(key)) penalty += WEIGHTS.preference * count;
     }
     return penalty;
   }
@@ -346,6 +352,7 @@ export function planMetrics(members, chores, assignments) {
   const sd = shares.length
     ? Math.sqrt(shares.reduce((s, x) => s + (x - mean) ** 2, 0) / shares.length)
     : 0;
+  const avoid = new Set(members.flatMap((m) => (Array.isArray(m.avoid) ? m.avoid : []).map((c) => `${m.id}|${c}`)));
   const total = assignments.length;
   const staffed = assignments.filter((a) => a.memberId).length;
   const doneCount = assignments.filter((a) => a.memberId && a.done).length;
@@ -356,6 +363,8 @@ export function planMetrics(members, chores, assignments) {
     coverage: total ? staffed / total : 1,
     completion: staffed ? doneCount / staffed : 0,
     unassigned: total - staffed,
+    // Assigned chores that went to someone who marked them "rather not".
+    disliked: assignments.filter((a) => a.memberId && avoid.has(`${a.memberId}|${a.choreId}`)).length,
   };
 }
 

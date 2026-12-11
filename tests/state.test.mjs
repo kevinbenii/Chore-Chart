@@ -91,3 +91,16 @@ test('signature ignores key order and names', () => {
   const b = { chores: [{ minAge: 2, timesPerWeek: 1, minutes: 5, name: 'Renamed', id: 'c' }], members: [{ days: new Array(7).fill(true), minutesPerDay: 60, age: 30, name: 'B', id: 'a' }] };
   assert.equal(householdSignature(a), householdSignature(b));
 });
+
+test('member "rather not" lists are cleaned and pruned to existing chores', async () => {
+  const { sanitizeState, householdSignature } = await import('../src/state.js');
+  const s = sanitizeState({
+    members: [{ id: 'm1', name: 'Ava', age: 10, avoid: ['c1', 'c1', 'gone', '<script>', 42, 'c2'] }, { id: 'm2', name: 'Ben', age: 12, avoid: 'c1' }],
+    chores: [{ id: 'c1', name: 'Dishes', minutes: 10, timesPerWeek: 2, minAge: 5 }, { id: 'c2', name: 'Trash', minutes: 5, timesPerWeek: 1, minAge: 5 }],
+  });
+  assert.deepEqual(s.members[0].avoid, ['c1', 'c2']);
+  assert.deepEqual(s.members[1].avoid, []);
+  const changed = structuredClone(s);
+  changed.members[1].avoid = ['c2'];
+  assert.notEqual(householdSignature(s), householdSignature(changed), 'changing a preference marks the plan out of date');
+});

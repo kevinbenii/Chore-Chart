@@ -272,12 +272,42 @@ function removeButton(label, onClick) {
   return button;
 }
 
+/** "Rather not do" checklist for one member. Soft preference: the planner avoids these when it is fair to. */
+function preferencePicker(member) {
+  const eligible = state.chores.filter((c) => member.age >= c.minAge);
+  if (eligible.length === 0) return null;
+  const avoid = new Set(member.avoid || []);
+  const summary = el('summary', { text: avoid.size ? `Rather not do (${avoid.size})` : 'Rather not do\u2026' });
+  const boxes = eligible.map((c) => {
+    const box = el('input', { attrs: { type: 'checkbox' } });
+    box.checked = avoid.has(c.id);
+    box.addEventListener('change', () => {
+      const next = new Set(member.avoid || []);
+      if (box.checked) next.add(c.id);
+      else next.delete(c.id);
+      member.avoid = state.chores.map((x) => x.id).filter((id) => next.has(id));
+      commit(box.checked ? `${member.name} would rather not do ${c.name}. Re-plan to apply.` : `${member.name} is fine with ${c.name} again. Re-plan to apply.`);
+    });
+    return el('label', { className: 'pref-option' }, [box, el('span', { text: c.name })]);
+  });
+  const note = el('p', { className: 'pref-note', text: 'A preference, not a rule: fairness and coverage come first.' });
+  const details = el('details', { className: 'pref-picker' }, [summary, el('div', { className: 'pref-options' }, boxes), note]);
+  if (openPreference === member.id) details.open = true;
+  details.addEventListener('toggle', () => { openPreference = details.open ? member.id : (openPreference === member.id ? null : openPreference); });
+  return details;
+}
+let openPreference = null;
+
 function renderMembers() {
   els.memberList.replaceChildren(
     ...state.members.map((m) => {
       const days = m.days.every(Boolean) ? 'every day' : DAYS.filter((_, i) => m.days[i]).join(', ');
       return el('li', { className: 'entity-item' }, [
-        el('div', {}, [el('strong', { text: m.name }), el('span', { className: 'child-meta', text: ` age ${m.age} · ${m.minutesPerDay} min/day · ${days}` })]),
+        el('div', { className: 'entity-main' }, [
+          el('strong', { text: m.name }),
+          el('span', { className: 'child-meta', text: ` age ${m.age} \u00b7 ${m.minutesPerDay} min/day \u00b7 ${days}` }),
+          preferencePicker(m),
+        ]),
         removeButton(`Remove ${m.name}`, () => {
           state.members = state.members.filter((x) => x.id !== m.id);
           commit(`${m.name} was removed.`);
@@ -294,6 +324,7 @@ function renderChores() {
         el('div', {}, [el('strong', { text: c.name }), el('span', { className: 'child-meta', text: ` ${c.minutes} min · ${c.timesPerWeek}×/week · age ${c.minAge}+` })]),
         removeButton(`Remove ${c.name}`, () => {
           state.chores = state.chores.filter((x) => x.id !== c.id);
+          for (const m of state.members) m.avoid = (m.avoid || []).filter((id) => id !== c.id);
           commit(`${c.name} was removed.`);
         }),
       ]),
@@ -334,7 +365,7 @@ function renderSummary(metrics) {
   });
   const stats = el('p', {
     className: 'plan-stats',
-    text: `Balance score: ${Math.max(0, Math.round((1 - metrics.shareSD) * 100))}/100 · ${Math.round(metrics.coverage * 100)}% of chore slots have a helper · ${Math.round(metrics.completion * 100)}% done`,
+    text: `Balance score: ${Math.max(0, Math.round((1 - metrics.shareSD) * 100))}/100 · ${Math.round(metrics.coverage * 100)}% of chore slots have a helper · ${Math.round(metrics.completion * 100)}% done${state.members.some((m) => m.avoid?.length) ? ` \u00b7 ${metrics.disliked} \u201crather not\u201d chore${metrics.disliked === 1 ? '' : 's'} assigned` : ''}`,
   });
   return el('div', {}, [stats, el('div', { className: 'member-grid' }, cards)]);
 }

@@ -1195,6 +1195,7 @@ input:focus-visible {
 }
 
 .day-option input,
+.pref-option input,
 .day-item-main input {
   width: auto;
   min-height: 0;
@@ -1612,3 +1613,13 @@ body.shared-view .hero { display: none !important; }
 .shared-card .day-item { display: flex; align-items: center; gap: 8px; }
 .shared-actions { margin-top: 16px; display: flex; gap: 10px; }
 @media print { .share-btn, .share-box { display: none !important; } }
+
+/* "Rather not do" preferences */
+.entity-main { min-width: 0; flex: 1; }
+.pref-picker { margin-top: 6px; font-size: 0.9rem; }
+.pref-picker summary { cursor: pointer; width: fit-content; }
+.pref-options { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 6px; }
+.pref-option { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; padding: 0.25rem 0.55rem; border: 1px solid var(--color-border); border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.pref-picker summary { color: var(--color-accent); }
+.pref-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--color-muted, #64748b); }
+@media print { .pref-picker { display: none; } }

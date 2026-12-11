@@ -58,7 +58,10 @@ export function sanitizeMember(raw) {
   const minutes = cleanInt(raw.minutesPerDay, LIMITS.minutesPerDay) ?? defaultDailyMinutes(age);
   const days =
     Array.isArray(raw.days) && raw.days.length === 7 ? raw.days.map((d) => d === true) : new Array(7).fill(true);
-  return { id: cleanId(raw.id), name, age, minutesPerDay: minutes, days };
+  const avoid = Array.isArray(raw.avoid)
+    ? [...new Set(raw.avoid.filter((c) => typeof c === 'string' && ID_PATTERN.test(c)))].slice(0, LIMITS.chores)
+    : [];
+  return { id: cleanId(raw.id), name, age, minutesPerDay: minutes, days, avoid };
 }
 
 export function sanitizeChore(raw) {
@@ -115,6 +118,9 @@ export function sanitizeState(raw) {
   state.chores = uniqueById(
     (Array.isArray(raw.chores) ? raw.chores : []).map(sanitizeChore).filter(Boolean),
   ).slice(0, LIMITS.chores);
+  // Drop preferences that point at chores that no longer exist.
+  const choreIds = new Set(state.chores.map((c) => c.id));
+  for (const m of state.members) m.avoid = m.avoid.filter((id) => choreIds.has(id));
   if (raw.plan && typeof raw.plan === 'object' && DATE_PATTERN.test(String(raw.plan.weekStart))) {
     state.plan = {
       weekStart: raw.plan.weekStart,
@@ -168,7 +174,7 @@ export function exportPayload(state) {
 /** Short fingerprint of the household, used to flag a plan as out of date. */
 export function householdSignature(state) {
   const text = JSON.stringify([
-    state.members.map((m) => [m.id, m.age, m.minutesPerDay, m.days]),
+    state.members.map((m) => [m.id, m.age, m.minutesPerDay, m.days, m.avoid || []]),
     state.chores.map((c) => [c.id, c.minutes, c.timesPerWeek, c.minAge]),
   ]);
   let hash = 2166136261;
