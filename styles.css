@@ -1324,6 +1324,16 @@ input:focus-visible {
   font-size: 0.8rem;
 }
 
+.member-points {
+  display: inline-block;
+  margin: 0.4rem 0 0;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--color-primary, currentColor) 12%, transparent);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .week-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

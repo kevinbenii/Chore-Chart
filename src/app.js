@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -350,6 +350,17 @@ function choreById() {
   return choreCache.map;
 }
 
+// Points and streak badge for a member card. Past weeks count every day; this week counts up to today.
+function rewardLine(memberId) {
+  const week = state.plan.weekStart;
+  const thisWeek = mondayOf();
+  const throughDay = week === thisWeek ? (new Date().getDay() + 6) % 7 : week < thisWeek ? 6 : -1;
+  const r = rewardStats(memberId, state.chores, state.plan.assignments, { throughDay: Math.max(throughDay, 0) });
+  if (!r.possible) return null;
+  const streak = throughDay < 0 ? '' : r.streak > 0 ? ` \u00b7 ${r.streak}-day streak` : r.best > 0 ? ` \u00b7 best streak ${r.best} day${r.best === 1 ? '' : 's'}` : '';
+  return el('p', { className: 'member-points', text: `${r.points} of ${r.possible} points${streak}` });
+}
+
 function renderSummary(metrics) {
   const memberById = new Map(state.members.map((m) => [m.id, m]));
   const cards = metrics.perMember.filter((p) => !focusMemberId || p.memberId === focusMemberId).map((p) => {
@@ -361,6 +372,7 @@ function renderSummary(metrics) {
       el('p', { className: 'child-meta', text: `${p.tasks} chores · ${p.assigned} min · ${share}% of free time` }),
       progress,
       el('p', { className: 'member-done', text: `${p.done} of ${p.assigned} min done` }),
+      rewardLine(p.memberId),
     ]);
   });
   const stats = el('p', {

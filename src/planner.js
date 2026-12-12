@@ -374,3 +374,44 @@ export function assignmentsFor(assignments, memberId, members = null) {
   if (members && !members.some((m) => m.id === memberId)) return assignments;
   return assignments.filter((a) => a.memberId === memberId);
 }
+
+/** Points for one chore: one point per 5 minutes, at least 1. */
+export function chorePoints(minutes) {
+  return Math.max(1, Math.round((Number(minutes) || 0) / 5));
+}
+
+/**
+ * Points and streaks for one person, to keep kids motivated.
+ * points/possible: done vs assigned chore points this week.
+ * streak: days in a row (ending today, or yesterday while today is still open) where every
+ * chore the person had was done. Days with no chores for them neither count nor break it.
+ * throughDay: last day of the week that has happened (0 = Mon ... 6 = Sun).
+ */
+export function rewardStats(memberId, chores, assignments, { throughDay = 6 } = {}) {
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const mine = assignments.filter((a) => a.memberId === memberId && choreById.has(a.choreId));
+  let points = 0;
+  let possible = 0;
+  for (const a of mine) {
+    const p = chorePoints(choreById.get(a.choreId).minutes);
+    possible += p;
+    if (a.done) points += p;
+  }
+  const last = Math.max(0, Math.min(6, Math.floor(Number(throughDay)) || 0));
+  const days = [];
+  for (let d = 0; d <= last; d += 1) {
+    const today = mine.filter((a) => a.day === d);
+    if (today.length) days.push({ day: d, complete: today.every((a) => a.done) });
+  }
+  let best = 0;
+  let run = 0;
+  for (const d of days) {
+    run = d.complete ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  let streak = 0;
+  let i = days.length - 1;
+  if (i >= 0 && days[i].day === last && !days[i].complete) i -= 1; // today is still open
+  for (; i >= 0 && days[i].complete; i -= 1) streak += 1;
+  return { points, possible, streak, best };
+}

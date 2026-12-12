@@ -18,6 +18,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Smart weekly allocation** that respects age, availability and daily time limits, and balances workload.
 - **Rotation**: "Plan next week" moves chores to different people where it can, so the same child is not stuck with the same job.
 - **Completion tracking** with per-person progress and a balance score.
+- **Points and streaks:** every chore earns points (one per 5 minutes) when it is ticked off, and each person sees their points and how many days in a row they finished everything, a simple motivator for kids.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
 - **Per-person view:** pick a family member to see and print only their chores for the week.

@@ -143,3 +143,24 @@ test('a preference never leaves a chore unstaffed when only that person can do i
   assert.equal(plan.filter((a) => a.memberId === 'a').length, 3);
   assert.equal(planMetrics(members, chores, plan).disliked, 3);
 });
+
+test('rewardStats counts points and day streaks', async () => {
+  const { rewardStats, chorePoints } = await import('../src/planner.js');
+  assert.equal(chorePoints(2), 1);
+  assert.equal(chorePoints(15), 3);
+  assert.equal(chorePoints('x'), 1);
+  const chores = [{ id: 'a', minutes: 10 }, { id: 'b', minutes: 5 }];
+  const A = (choreId, day, done, memberId = 'k') => ({ id: `${choreId}@${day}`, choreId, day, memberId, done });
+  const plan = [A('a', 0, true), A('b', 1, true), A('a', 2, false), A('b', 3, true), A('a', 4, true), A('b', 4, true), A('a', 5, false), A('a', 0, true, 'other')];
+  // Through Friday: Mon, Tue done; Wed missed; Thu, Fri done -> streak 2, best 2.
+  assert.deepEqual(rewardStats('k', chores, plan, { throughDay: 4 }), { points: 2 + 1 + 1 + 2 + 1, possible: 2 + 1 + 2 + 1 + 2 + 1 + 2, streak: 2, best: 2 });
+  // Saturday is today and still open: it does not break the streak yet.
+  assert.equal(rewardStats('k', chores, plan, { throughDay: 5 }).streak, 2);
+  // Sunday: Saturday was missed, so the streak is broken.
+  assert.equal(rewardStats('k', chores, plan, { throughDay: 6 }).streak, 0);
+  // Days without chores are skipped, not counted as breaks.
+  assert.equal(rewardStats('k', chores, [A('a', 0, true), A('a', 3, true)], { throughDay: 6 }).streak, 2);
+  // Unknown person or chores: all zero.
+  assert.deepEqual(rewardStats('nobody', chores, plan), { points: 0, possible: 0, streak: 0, best: 0 });
+  assert.deepEqual(rewardStats('k', [], plan, { throughDay: 'junk' }), { points: 0, possible: 0, streak: 0, best: 0 });
+});
