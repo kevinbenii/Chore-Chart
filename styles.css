@@ -1633,3 +1633,14 @@ body.shared-view .hero { display: none !important; }
 .pref-picker summary { color: var(--color-accent); }
 .pref-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--color-muted, #64748b); }
 @media print { .pref-picker { display: none; } }
+
+/* Trade picker: a quieter second control under the owner picker. */
+.swap-select {
+  margin-top: 0.25rem;
+  color: #4a5757;
+  font-size: 0.72rem;
+}
+
+@media print {
+  .swap-select { display: none; }
+}

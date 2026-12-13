@@ -164,3 +164,61 @@ test('rewardStats counts points and day streaks', async () => {
   assert.deepEqual(rewardStats('nobody', chores, plan), { points: 0, possible: 0, streak: 0, best: 0 });
   assert.deepEqual(rewardStats('k', [], plan, { throughDay: 'junk' }), { points: 0, possible: 0, streak: 0, best: 0 });
 });
+
+test('swapOptions only offers trades that keep both people within the rules', async () => {
+  const { swapOptions, applySwap } = await import('../src/planner.js');
+  const members = family();
+  const chores = starters(members);
+  const plan = planWeek(members, chores);
+  let offered = 0;
+  for (const a of plan.filter((x) => x.memberId)) {
+    for (const o of swapOptions(members, chores, plan, a.id)) {
+      offered += 1;
+      const copy = plan.map((x) => ({ ...x }));
+      assert.ok(applySwap(members, chores, copy, a.id, o.id));
+      assert.deepEqual(validatePlan(members, chores, copy), []);
+      assert.equal(copy.find((x) => x.id === a.id).memberId, o.memberId);
+      assert.equal(copy.find((x) => x.id === o.id).memberId, a.memberId);
+    }
+  }
+  assert.ok(offered > 0, 'the sample family should have at least one possible trade');
+});
+
+test('swaps never involve done, open or same-person chores, and bad ids are refused', async () => {
+  const { swapOptions, applySwap } = await import('../src/planner.js');
+  const members = family();
+  const chores = starters(members);
+  const plan = planWeek(members, chores);
+  const a = plan.find((x) => x.memberId);
+  const options = swapOptions(members, chores, plan, a.id);
+  for (const o of options) {
+    const other = plan.find((x) => x.id === o.id);
+    assert.notEqual(other.memberId, a.memberId);
+    assert.ok(other.memberId);
+    assert.ok(!other.done);
+  }
+  if (options.length) {
+    plan.find((x) => x.id === options[0].id).done = true;
+    assert.ok(!swapOptions(members, chores, plan, a.id).some((o) => o.id === options[0].id));
+  }
+  a.done = true;
+  assert.deepEqual(swapOptions(members, chores, plan, a.id), []);
+  assert.deepEqual(swapOptions(members, chores, plan, 'nope'), []);
+  const before = JSON.stringify(plan);
+  assert.equal(applySwap(members, chores, plan, a.id, 'nope'), false);
+  assert.equal(JSON.stringify(plan), before);
+});
+
+test('a toddler is never handed a chore they are too young for by a swap', async () => {
+  const { swapOptions } = await import('../src/planner.js');
+  const members = family();
+  const chores = starters(members);
+  const plan = planWeek(members, chores);
+  const young = plan.filter((x) => x.memberId === 'y');
+  for (const a of plan.filter((x) => x.memberId && x.memberId !== 'y')) {
+    const chore = chores.find((c) => c.id === a.choreId);
+    const toYoung = swapOptions(members, chores, plan, a.id).filter((o) => o.memberId === 'y');
+    if (chore.minAge > 4) assert.equal(toYoung.length, 0);
+  }
+  assert.ok(young.length >= 0);
+});

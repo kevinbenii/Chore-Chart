@@ -368,6 +368,52 @@ export function planMetrics(members, chores, assignments) {
   };
 }
 
+/**
+ * Trades for one assignment: chores held by someone else that the two people could swap
+ * without breaking age, availability or daily time limits. Done chores are never offered.
+ * Returns [{ id, memberId }] for the other assignment, sorted by day then chore name.
+ */
+export function swapOptions(members, chores, assignments, assignmentId) {
+  const memberById = new Map(members.map((m) => [m.id, m]));
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const mine = assignments.find((a) => a.id === assignmentId);
+  if (!mine || !mine.memberId || mine.done || !memberById.has(mine.memberId) || !choreById.has(mine.choreId)) return [];
+  const options = [];
+  for (const other of assignments) {
+    if (other === mine || other.done || !other.memberId || other.memberId === mine.memberId) continue;
+    if (!memberById.has(other.memberId) || !choreById.has(other.choreId)) continue;
+    const trial = assignments.map((a) => {
+      if (a === mine) return { ...a, memberId: other.memberId };
+      if (a === other) return { ...a, memberId: mine.memberId };
+      return a;
+    });
+    const touched = new Set([mine.memberId, other.memberId]);
+    const people = members.filter((m) => touched.has(m.id));
+    const theirs = trial.filter((a) => touched.has(a.memberId));
+    if (validatePlan(people, chores, theirs).length === 0) options.push({ id: other.id, memberId: other.memberId });
+  }
+  const label = (o) => {
+    const a = assignments.find((x) => x.id === o.id);
+    return [a.day, choreById.get(a.choreId).name];
+  };
+  return options.sort((x, y) => {
+    const [dx, nx] = label(x);
+    const [dy, ny] = label(y);
+    return dx - dy || nx.localeCompare(ny);
+  });
+}
+
+/** Swap the owners of two assignments in place if swapOptions allows it. Returns true on success. */
+export function applySwap(members, chores, assignments, assignmentId, otherId) {
+  if (!swapOptions(members, chores, assignments, assignmentId).some((o) => o.id === otherId)) return false;
+  const a = assignments.find((x) => x.id === assignmentId);
+  const b = assignments.find((x) => x.id === otherId);
+  [a.memberId, b.memberId] = [b.memberId, a.memberId];
+  a.done = false;
+  b.done = false;
+  return true;
+}
+
 /** Assignments to show for one person (or everyone when memberId is empty or unknown). */
 export function assignmentsFor(assignments, memberId, members = null) {
   if (!memberId) return assignments;

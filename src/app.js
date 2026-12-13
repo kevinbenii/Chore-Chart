@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, swapOptions, applySwap } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -447,6 +447,29 @@ function renderPlan() {
         el('label', { className: 'day-item-main', attrs: { for: `done-${a.id}` } }, [box, el('span', { text: `${chore.name} (${chore.minutes} min)` })]),
         select,
       ]);
+      const trades = focusMemberId && member && !a.done ? swapOptions(state.members, state.chores, state.plan.assignments, a.id) : [];
+      if (trades.length > 0) {
+        const swap = el('select', { className: 'assign-select swap-select', attrs: { 'aria-label': `Trade ${chore.name} on ${dayName} for another chore` } });
+        swap.append(el('option', { text: 'Trade with...', attrs: { value: '' } }));
+        const byId = new Map(state.plan.assignments.map((x) => [x.id, x]));
+        for (const t of trades) {
+          const other = byId.get(t.id);
+          const who = memberById.get(t.memberId);
+          swap.append(el('option', { text: `${who.name}: ${chores.get(other.choreId).name} (${DAYS[other.day]})`, attrs: { value: t.id } }));
+        }
+        swap.addEventListener('change', () => {
+          if (!swap.value) return;
+          const other = byId.get(swap.value);
+          const who = memberById.get(other.memberId);
+          if (applySwap(state.members, state.chores, state.plan.assignments, a.id, swap.value)) {
+            commit(`${member.name} and ${who.name} traded ${chore.name} and ${chores.get(other.choreId).name}.`);
+          } else {
+            swap.value = '';
+            showToast('That trade no longer fits. Pick another one.', 'error');
+          }
+        });
+        li.append(swap);
+      }
       if (!member) {
         const inst = { day: a.day, minAge: chore.minAge, minutes: chore.minutes };
         li.append(el('p', { className: 'open-reason', text: unassignedReason(state.members, inst) }));
