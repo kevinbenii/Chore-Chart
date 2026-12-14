@@ -62,9 +62,10 @@ npm test             # unit tests (Node's built-in test runner, no dependencies)
 npm run coverage     # tests with coverage
 npm run bench        # fairness benchmark
 npm run check        # static checks on the site
+npm run smoke        # browser smoke test (needs: npm i --no-save playwright && npx playwright install chromium)
 ```
 
-Node.js 20 or newer. There are no npm dependencies.
+Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, per-person view with trades, next week) and fails on any console error or blocked request.
 
 ## Project structure
 
@@ -76,13 +77,12 @@ Node.js 20 or newer. There are no npm dependencies.
 | `src/share.js` | Read-only share links: encode and validate one person's list in the URL fragment |
 | `src/catalog.js` | Starter chores with minutes, frequency and minimum age |
 | `src/app.js` | User interface |
-| `tests/` | Unit tests for the engine and data model |
+| `tests/` | Unit tests for the engine and data model, plus `smoke.e2e.mjs` (browser smoke test) |
 | `scripts/` | Benchmark and site checks |
 
 ## Roadmap
 
 - Swap requests that the other person accepts on their own device
-- Playwright smoke test in CI
 
 ## Legal and security
 

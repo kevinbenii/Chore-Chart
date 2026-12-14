@@ -1,0 +1,73 @@
+// Browser smoke test: loads the real page in headless Chromium and walks the main flow.
+// Run with: npm run smoke   (needs Playwright: npm i --no-save playwright && npx playwright install chromium)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp',
+};
+
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
+  if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch();
+const problems = [];
+let step = 'start';
+try {
+  const page = await browser.newPage();
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
+  page.on('requestfailed', (r) => problems.push(`requestfailed: ${r.url()}`));
+
+  step = 'load';
+  await page.goto(base, { waitUntil: 'load' });
+  assert.match(await page.title(), /chore/i);
+
+  step = 'sample family';
+  await page.click('#demoBtn');
+  await page.waitForSelector('#planOutput .member-card');
+  assert.equal(await page.locator('#planOutput .member-card').count(), 5, 'five member cards');
+  assert.equal(await page.locator('#planOutput .day-column').count(), 7, 'seven day columns');
+  assert.match(await page.textContent('#planOutput .plan-stats'), /Balance score: \d+\/100/);
+
+  step = 'per-person view';
+  const firstPerson = await page.$eval('#planFilter option:nth-child(2)', (o) => o.value);
+  await page.selectOption('#planFilter', firstPerson);
+  await page.waitForSelector('#planOutput .member-card');
+  assert.equal(await page.locator('#planOutput .member-card').count(), 1, 'filtered to one person');
+  assert.ok(await page.locator('#planOutput option', { hasText: 'Trade with...' }).count() > 0, 'trade menus shown');
+
+  step = 'next week';
+  await page.selectOption('#planFilter', '');
+  await page.click('#nextWeekBtn');
+  await page.waitForSelector('#planOutput .member-card');
+  assert.equal(await page.locator('#planOutput .member-card').count(), 5);
+
+  assert.deepEqual(problems, [], 'no console errors, page errors or failed requests');
+  console.log('smoke: ok');
+} catch (err) {
+  console.error(`smoke failed at step "${step}"`);
+  console.error(err.message);
+  if (problems.length) console.error(problems.join('\n'));
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.close();
+}

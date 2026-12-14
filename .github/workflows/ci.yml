@@ -23,6 +23,20 @@ jobs:
       - name: Benchmark
         run: npm run bench
 
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright (CI only, not a project dependency)
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.66.0
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: npm run smoke
+
   security:
     runs-on: ubuntu-latest
     steps:
