@@ -63,3 +63,45 @@ export function decodeShare(hash) {
   }
   return { name, weekStart, items };
 }
+
+/* ---------- calendar file (.ics) ---------- */
+// One all-day event per chore, so a person can drop their week into Google, Apple or
+// Outlook calendar. Built locally; nothing is uploaded. Text is escaped per RFC 5545.
+function icsText(value) {
+  return String(value).replace(/[\;,]/g, (c) => `\\${c}`).replace(/[\r\n]+/g, ' ');
+}
+
+function icsDate(weekStart, day) {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + day);
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+
+/** iCalendar text for { name, weekStart, items: [{ day, chore, minutes, done }] }. */
+export function toIcs({ name, weekStart, items }, now = new Date()) {
+  if (!DATE_PATTERN.test(weekStart || '')) return '';
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kevin Beni//Chore Planner//EN', 'CALSCALE:GREGORIAN'];
+  items.slice(0, MAX_SHARE_ITEMS).forEach((item, n) => {
+    const start = icsDate(weekStart, item.day);
+    const end = icsDate(weekStart, item.day + 1);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${weekStart}-${n}-${start}@chore-planner`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${icsText(`${item.chore} (${item.minutes} min)`)}`,
+      `DESCRIPTION:${icsText(`Chore for ${name}`)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT',
+    );
+  });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+/** Items from shareItems() rows ([day, chore, minutes, done]) in the object form toIcs() takes. */
+export function rowsToItems(rows) {
+  return rows.map(([day, chore, minutes, done]) => ({ day, chore, minutes, done: done === 1 }));
+}

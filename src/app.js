@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { SHARE_PREFIX, encodeShare, decodeShare, shareItems } from './share.js';
+import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -408,9 +408,15 @@ function renderPlan() {
   });
   const shareBtn = focus ? el('button', { className: 'btn btn-secondary share-btn', text: `Share ${focus.name}'s list`, attrs: { type: 'button' } }) : null;
   shareBtn?.addEventListener('click', () => shareList(focus));
+  const icsBtn = focus ? el('button', { className: 'btn btn-secondary share-btn', text: 'Add to calendar', attrs: { type: 'button', title: 'Download a calendar file (.ics) with this week\u2019s chores' } }) : null;
+  icsBtn?.addEventListener('click', () => {
+    const items = rowsToItems(shareItems(state.plan, state.chores, focus.id));
+    if (items.length === 0) return showToast(`${focus.name} has no chores this week.`, 'error');
+    downloadIcs({ name: focus.name, weekStart: state.plan.weekStart, items });
+  });
   const header = el('div', { className: 'plan-header' }, [
     el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
-    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn]),
+    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn]),
     el('div', { className: 'share-box', attrs: { id: 'shareBox' } }),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
@@ -483,6 +489,20 @@ function renderPlan() {
   out.replaceChildren(header, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
 }
 
+/* ---------- calendar file ---------- */
+function downloadIcs(list) {
+  const text = toIcs(list);
+  if (!text) return showToast('Could not build the calendar file.', 'error');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const safe = list.name.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'chores';
+  const link = el('a', { attrs: { href: url, download: `chores-${safe}-${list.weekStart}.ics` } });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Calendar file saved. Open it to add the chores to your calendar.');
+}
+
 /* ---------- read-only share links ---------- */
 async function shareList(member) {
   const items = shareItems(state.plan, state.chores, member.id);
@@ -519,6 +539,8 @@ function renderSharedView(shared) {
     if (items.length === 0) list.append(el('li', { className: 'day-empty', text: 'No chores' }));
     return el('section', { className: 'day-column', attrs: { 'aria-label': dayName } }, [el('h4', { text: dayName }), list]);
   });
+  const addCal = el('button', { className: 'btn btn-primary', text: 'Add to my calendar', attrs: { type: 'button' } });
+  addCal.addEventListener('click', () => downloadIcs(shared));
   const back = el('button', { className: 'btn btn-secondary', text: 'Open the planner', attrs: { type: 'button' } });
   back.addEventListener('click', () => {
     history.replaceState(null, '', location.pathname + location.search);
@@ -529,7 +551,7 @@ function renderSharedView(shared) {
     el('h2', { text: `${shared.name}'s chores`, attrs: { id: 'shared-title' } }),
     el('p', { className: 'muted', text: `Week of ${formatWeek(shared.weekStart)} \u00b7 ${shared.items.length} chores \u00b7 ${totalMinutes} min in total` }),
     el('div', { className: 'week-grid' }, days),
-    el('div', { className: 'shared-actions' }, [back]),
+    el('div', { className: 'shared-actions' }, [addCal, back]),
   ]);
   document.getElementById('main-content').prepend(view);
   view.scrollIntoView();

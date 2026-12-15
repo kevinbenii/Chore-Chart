@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeShare, decodeShare, shareItems, SHARE_PREFIX, MAX_SHARE_CHARS, MAX_SHARE_ITEMS } from '../src/share.js';
+import { encodeShare, decodeShare, shareItems, SHARE_PREFIX, MAX_SHARE_CHARS, MAX_SHARE_ITEMS, toIcs, rowsToItems } from '../src/share.js';
 
 const plan = {
   assignments: [
@@ -49,4 +49,26 @@ test('item count is capped', () => {
   const items = Array.from({ length: 200 }, (_, i) => [i % 7, 'Chore', 5, 0]);
   const decoded = decodeShare(encodeShare({ name: 'A', weekStart: '2026-12-07', items }));
   assert.ok(decoded === null || decoded.items.length <= MAX_SHARE_ITEMS);
+});
+
+test('toIcs writes one all-day event per chore with escaped text', () => {
+  const ics = toIcs({ name: 'Ama', weekStart: '2026-12-28', items: [
+    { day: 0, chore: 'Dishes, pots; pans', minutes: 15, done: false },
+    { day: 6, chore: 'Trash\nout', minutes: 5, done: true },
+  ] }, new Date('2026-12-15T12:00:00Z'));
+  const lines = ics.trim().split('\r\n');
+  assert.equal(lines[0], 'BEGIN:VCALENDAR');
+  assert.equal(lines.at(-1), 'END:VCALENDAR');
+  assert.equal(lines.filter((l) => l === 'BEGIN:VEVENT').length, 2);
+  assert.ok(lines.includes('SUMMARY:Dishes\\, pots\\; pans (15 min)'));
+  assert.ok(lines.includes('SUMMARY:Trash out (5 min)'));
+  assert.ok(lines.includes('DTSTART;VALUE=DATE:20261228'));
+  assert.ok(lines.includes('DTSTART;VALUE=DATE:20270103'), 'Sunday rolls into the next year');
+  assert.ok(lines.includes('DTEND;VALUE=DATE:20270104'));
+  assert.ok(lines.includes('DTSTAMP:20261215T120000Z'));
+});
+
+test('toIcs refuses a bad week start and rowsToItems maps share rows', () => {
+  assert.equal(toIcs({ name: 'x', weekStart: 'nope', items: [] }), '');
+  assert.deepEqual(rowsToItems([[2, 'Sweep', 10, 1]]), [{ day: 2, chore: 'Sweep', minutes: 10, done: true }]);
 });

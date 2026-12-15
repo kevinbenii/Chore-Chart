@@ -54,6 +54,13 @@ try {
   assert.equal(await page.locator('#planOutput .member-card').count(), 1, 'filtered to one person');
   assert.ok(await page.locator('#planOutput option', { hasText: 'Trade with...' }).count() > 0, 'trade menus shown');
 
+  step = 'calendar file';
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Add to calendar")')]);
+  assert.match(download.suggestedFilename(), /^chores-[A-Za-z0-9_-]+-\d{4}-\d{2}-\d{2}\.ics$/);
+  const ics = await readFile(await download.path(), 'utf8');
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.ok((ics.match(/BEGIN:VEVENT/g) || []).length > 0, 'calendar has events');
+
   step = 'next week';
   await page.selectOption('#planFilter', '');
   await page.click('#nextWeekBtn');
