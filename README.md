@@ -22,7 +22,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
 - **Per-person view:** pick a family member to see and print only their chores for the week.
-- **Chore trades:** in a person's view, each open chore has a "Trade with..." list of chores held by others that the two could swap without breaking anyone's age, day or time limits.
+- **Chore trades:** in a person's view, each open chore has a "Trade with..." list of chores held by others that the two could swap without breaking anyone's age, day or time limits. Trade now, or tap "Ask <name>" to send a request link: the other person opens it on the family device and taps Accept or Decline, and the trade is re-checked against the current plan at that moment (a stale or replayed request is refused).
 - **"Rather not do" preferences:** each person can mark chores they dislike. The planner treats this as a soft cost, never a rule, so fairness and coverage come first. On the sample family, marking each person's most frequent chore cut "rather not" assignments from 13 to 5 with the same coverage and balance.
 - **Share links:** send one person a read-only link to their chores for the week. The list lives in the link fragment, so there is no server, account or upload.
 - **Add to calendar:** download one person's week as a calendar file (.ics, one all-day event per chore) for Google, Apple or Outlook calendar, from the planner or from a share link. Built in the browser; nothing is uploaded.
@@ -66,7 +66,7 @@ npm run check        # static checks on the site
 npm run smoke        # browser smoke test (needs: npm i --no-save playwright && npx playwright install chromium)
 ```
 
-Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, per-person view with trades, next week) and fails on any console error or blocked request.
+Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, per-person view with trades, a trade request accepted and then refused on replay, next week) and fails on any console error or blocked request.
 
 ## Project structure
 
@@ -83,7 +83,7 @@ Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chro
 
 ## Roadmap
 
-- Swap requests that the other person accepts on their own device
+- Trade requests that sync between phones (today a request is accepted on the device that holds the family plan)
 
 ## Legal and security
 

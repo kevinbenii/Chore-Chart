@@ -54,6 +54,23 @@ try {
   assert.equal(await page.locator('#planOutput .member-card').count(), 1, 'filtered to one person');
   assert.ok(await page.locator('#planOutput option', { hasText: 'Trade with...' }).count() > 0, 'trade menus shown');
 
+  step = 'trade request';
+  const swap = page.locator('#planOutput .swap-select').first();
+  const choice = await swap.locator('option:nth-child(2)').getAttribute('value');
+  await swap.selectOption(choice);
+  await page.click('#planOutput .trade-actions button:has-text("Ask")');
+  const requestUrl = await page.inputValue('#shareBox .share-url');
+  assert.match(requestUrl, /#trade=[A-Za-z0-9_-]+$/);
+  await page.goto(requestUrl);
+  await page.waitForSelector('#tradeRequest button:has-text("Accept trade")');
+  await page.click('#tradeRequest button:has-text("Accept trade")');
+  await page.waitForSelector('#tradeRequest', { state: 'detached' });
+  assert.ok(!(await page.evaluate(() => location.hash)).startsWith('#trade='), 'request cleared after accepting');
+  await page.goto(requestUrl);
+  await page.waitForSelector('#tradeRequest');
+  assert.match(await page.textContent('#tradeRequest'), /changed since this request/, 'an accepted request cannot be replayed');
+  await page.click('#tradeRequest button:has-text("Open the planner")');
+
   step = 'calendar file';
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Add to calendar")')]);
   assert.match(download.suggestedFilename(), /^chores-[A-Za-z0-9_-]+-\d{4}-\d{2}-\d{2}\.ics$/);

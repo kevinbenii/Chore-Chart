@@ -1644,3 +1644,11 @@ body.shared-view .hero { display: none !important; }
 @media print {
   .swap-select { display: none; }
 }
+
+/* Trade requests: "Trade now" / "Ask <name>" under a picked trade, and the Accept card. */
+.trade-actions:empty { display: none; }
+.trade-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.35rem; }
+.btn.btn-small { padding: 0.3rem 0.65rem; font-size: 0.78rem; min-height: 0; }
+.trade-card h2 { margin: 0 0 4px; }
+.trade-card .open-reason { margin-top: 8px; }
+@media print { .trade-actions, .trade-card { display: none !important; } }

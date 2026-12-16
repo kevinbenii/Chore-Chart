@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems } from './share.js';
+import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -463,18 +463,28 @@ function renderPlan() {
           const who = memberById.get(t.memberId);
           swap.append(el('option', { text: `${who.name}: ${chores.get(other.choreId).name} (${DAYS[other.day]})`, attrs: { value: t.id } }));
         }
+        // Picking a trade offers two ways: do it now, or send the other person a request to accept.
+        const actions = el('div', { className: 'trade-actions' });
         swap.addEventListener('change', () => {
+          actions.replaceChildren();
           if (!swap.value) return;
           const other = byId.get(swap.value);
           const who = memberById.get(other.memberId);
-          if (applySwap(state.members, state.chores, state.plan.assignments, a.id, swap.value)) {
-            commit(`${member.name} and ${who.name} traded ${chore.name} and ${chores.get(other.choreId).name}.`);
-          } else {
-            swap.value = '';
-            showToast('That trade no longer fits. Pick another one.', 'error');
-          }
+          const now = el('button', { className: 'btn btn-small', text: 'Trade now', attrs: { type: 'button' } });
+          now.addEventListener('click', () => {
+            if (applySwap(state.members, state.chores, state.plan.assignments, a.id, other.id)) {
+              commit(`${member.name} and ${who.name} traded ${chore.name} and ${chores.get(other.choreId).name}.`);
+            } else {
+              swap.value = '';
+              actions.replaceChildren();
+              showToast('That trade no longer fits. Pick another one.', 'error');
+            }
+          });
+          const ask = el('button', { className: 'btn btn-small btn-secondary', text: `Ask ${who.name}`, attrs: { type: 'button' } });
+          ask.addEventListener('click', () => sendTradeRequest(a.id, other.id, who.name));
+          actions.replaceChildren(now, ask);
         });
-        li.append(swap);
+        li.append(swap, actions);
       }
       if (!member) {
         const inst = { day: a.day, minAge: chore.minAge, minutes: chore.minutes };
@@ -522,6 +532,64 @@ async function shareList(member) {
   }
 }
 
+/* ---------- trade requests ---------- */
+async function sendTradeRequest(giveId, takeId, toName) {
+  const hash = tradeRequest(state.plan, state.members, state.chores, giveId, takeId);
+  if (!hash) return showToast('That trade no longer fits. Pick another one.', 'error');
+  const url = `${location.origin}${location.pathname}${hash}`;
+  const box = document.getElementById('shareBox');
+  const field = el('input', { className: 'share-url', attrs: { type: 'text', readonly: '', 'aria-label': `Trade request link for ${toName}` } });
+  field.value = url;
+  box?.replaceChildren(field, el('p', { className: 'share-note', text: `Send this to ${toName}. Nothing changes until ${toName} opens it on the device with the family plan and taps Accept.` }));
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(`Trade request for ${toName} copied.`);
+  } catch {
+    field.focus();
+    field.select();
+    showToast('Copy the request link from the box below the plan header.');
+  }
+}
+
+function clearHash() {
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+function renderTradeRequest(req) {
+  document.getElementById('tradeRequest')?.remove();
+  if (req === undefined) return;
+  const check = checkTrade(req, state.plan, state.members, state.chores);
+  const close = el('button', { className: 'btn btn-secondary', text: check.ok ? 'Decline' : 'Open the planner', attrs: { type: 'button' } });
+  close.addEventListener('click', () => {
+    clearHash();
+    renderTradeRequest(undefined);
+    if (check.ok) showToast('Trade declined. Nothing changed.');
+  });
+  const buttons = [close];
+  if (check.ok) {
+    const accept = el('button', { className: 'btn btn-primary', text: 'Accept trade', attrs: { type: 'button' } });
+    accept.addEventListener('click', () => {
+      clearHash();
+      renderTradeRequest(undefined);
+      const again = checkTrade(req, state.plan, state.members, state.chores);
+      if (!again.ok) return showToast(again.reason, 'error');
+      applySwap(state.members, state.chores, state.plan.assignments, req.giveId, req.takeId);
+      commit(`${req.to} accepted: ${req.from} now does ${req.take}, ${req.to} does ${req.give}.`);
+    });
+    buttons.unshift(accept);
+  }
+  const dayOf = (id) => DAYS[Number(id.split('@')[1])];
+  const card = el('section', { className: 'card trade-card', attrs: { id: 'tradeRequest', 'aria-labelledby': 'trade-title', role: 'region' } }, [
+    el('p', { className: 'shared-kicker', text: 'Trade request' }),
+    req ? el('h2', { text: `${req.from} asks ${req.to} to trade`, attrs: { id: 'trade-title' } }) : el('h2', { text: 'Trade request', attrs: { id: 'trade-title' } }),
+    req ? el('p', { text: `${req.from} gives ${req.give} (${dayOf(req.giveId)}) and takes ${req.to}'s ${req.take} (${dayOf(req.takeId)}).` }) : null,
+    check.ok ? el('p', { className: 'muted', text: 'Both people stay within their time, days and age limits after this trade.' }) : el('p', { className: 'open-reason', text: check.reason }),
+    el('div', { className: 'shared-actions' }, buttons),
+  ]);
+  document.getElementById('main-content').prepend(card);
+  card.scrollIntoView();
+}
+
 function renderSharedView(shared) {
   document.getElementById('sharedView')?.remove();
   document.body.classList.toggle('shared-view', Boolean(shared));
@@ -558,6 +626,11 @@ function renderSharedView(shared) {
 }
 
 function checkShareLink() {
+  if (location.hash.startsWith(TRADE_PREFIX)) {
+    renderSharedView(null);
+    return renderTradeRequest(decodeTrade(location.hash));
+  }
+  renderTradeRequest(undefined);
   if (!location.hash.startsWith(SHARE_PREFIX)) return renderSharedView(null);
   const shared = decodeShare(location.hash);
   if (!shared) showToast('This share link is broken or incomplete.', 'error');
