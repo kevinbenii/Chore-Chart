@@ -78,6 +78,13 @@ try {
   assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
   assert.ok((ics.match(/BEGIN:VEVENT/g) || []).length > 0, 'calendar has events');
 
+  step = 'points report';
+  const [pts] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download points (CSV)")')]);
+  assert.match(pts.suggestedFilename(), /^chore-points-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = await readFile(await pts.path(), 'utf8');
+  assert.match(csv, /^\ufeffWeek of,Person,/);
+  assert.ok(csv.trim().split('\r\n').length >= 3, 'points report has people');
+
   step = 'next week';
   await page.selectOption('#planFilter', '');
   await page.click('#nextWeekBtn');
