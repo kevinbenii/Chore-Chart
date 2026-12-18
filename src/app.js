@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -411,6 +411,26 @@ function renderPlan() {
   shareBtn?.addEventListener('click', () => shareList(focus));
   const pointsBtn = el('button', { className: 'btn btn-secondary share-btn', text: 'Download points (CSV)', attrs: { type: 'button', title: 'Points, chores done and streaks per person this week, for allowances or rewards' } });
   pointsBtn.addEventListener('click', downloadPoints);
+  const savedRate = loadAllowanceRate();
+  const rateInput = el('input', { className: 'rate-input', attrs: { id: 'allowanceRate', type: 'text', inputmode: 'decimal', maxlength: '7', placeholder: '0.00', autocomplete: 'off', 'aria-describedby': 'allowanceHint' } });
+  rateInput.value = savedRate ? formatMoney(savedRate) : '';
+  rateInput.addEventListener('change', () => {
+    const typed = rateInput.value.trim();
+    const rate = parseAllowanceRate(typed);
+    if (typed && !rate) {
+      showToast('Allowance per point must be a number from 0.01 to 100.', 'error');
+      rateInput.value = loadAllowanceRate() ? formatMoney(loadAllowanceRate()) : '';
+      return;
+    }
+    saveAllowanceRate(rate);
+    rateInput.value = rate ? formatMoney(rate) : '';
+    showToast(rate ? `Allowance set to ${formatMoney(rate)} per point.` : 'Allowance turned off.');
+  });
+  const rateField = el('label', { className: 'plan-filter rate-field', attrs: { title: 'Optional. Adds an allowance column to the points file. Saved only in this browser.' } }, [
+    el('span', { text: 'Allowance per point ' }),
+    rateInput,
+    el('span', { className: 'visually-hidden', text: 'Optional. Adds an allowance column to the points file.', attrs: { id: 'allowanceHint' } }),
+  ]);
   const icsBtn = focus ? el('button', { className: 'btn btn-secondary share-btn', text: 'Add to calendar', attrs: { type: 'button', title: 'Download a calendar file (.ics) with this week\u2019s chores' } }) : null;
   icsBtn?.addEventListener('click', () => {
     const items = rowsToItems(shareItems(state.plan, state.chores, focus.id));
@@ -419,7 +439,7 @@ function renderPlan() {
   });
   const header = el('div', { className: 'plan-header' }, [
     el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
-    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn, pointsBtn]),
+    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn, rateField, pointsBtn]),
     el('div', { className: 'share-box', attrs: { id: 'shareBox' } }),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
@@ -509,13 +529,32 @@ function downloadPoints() {
   const throughDay = week === thisWeek ? (new Date().getDay() + 6) % 7 : 6;
   const rows = pointsRows(state.members, state.chores, state.plan, { throughDay });
   if (!rows.length) return showToast('No chores this week yet.', 'error');
-  const url = URL.createObjectURL(new Blob(['\ufeff', pointsCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+  const rate = loadAllowanceRate();
+  const url = URL.createObjectURL(new Blob(['\ufeff', pointsCsv(rows, { rate })], { type: 'text/csv;charset=utf-8' }));
   const link = el('a', { attrs: { href: url, download: `chore-points-${week || thisWeek}.csv` } });
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('Points saved as a spreadsheet file.');
+  const total = rows.reduce((sum, r) => sum + r.points, 0);
+  showToast(rate ? `Points saved. Allowance this week: ${formatMoney(total * rate)} in total.` : 'Points saved as a spreadsheet file.');
+}
+
+function loadAllowanceRate() {
+  try {
+    return parseAllowanceRate(localStorage.getItem(ALLOWANCE_KEY));
+  } catch {
+    return 0;
+  }
+}
+
+function saveAllowanceRate(rate) {
+  try {
+    if (rate) localStorage.setItem(ALLOWANCE_KEY, String(rate));
+    else localStorage.removeItem(ALLOWANCE_KEY);
+  } catch (error) {
+    console.error('Could not save the allowance rate.', error);
+  }
 }
 
 /* ---------- calendar file ---------- */

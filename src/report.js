@@ -36,12 +36,38 @@ export function pointsRows(members, chores, plan, { throughDay = 6 } = {}) {
   return rows;
 }
 
-export function pointsCsv(rows) {
-  const lines = [POINTS_COLUMNS.map(csvCell).join(',')];
+// Optional allowance rate (money per point). Kept on this device only; no currency is assumed.
+export const ALLOWANCE_KEY = 'intelligentChorePlanner.allowanceRate';
+export const MAX_ALLOWANCE_RATE = 100;
+
+/** Parse a typed or stored rate. Returns a number rounded to cents, or 0 when empty or invalid. */
+export function parseAllowanceRate(value) {
+  const s = String(value ?? '').trim().replace(/^\$/, '');
+  if (!/^\d{1,3}(\.\d{1,2})?$|^\.\d{1,2}$/.test(s)) return 0;
+  const n = Math.round(Number(s) * 100) / 100;
+  return n > 0 && n <= MAX_ALLOWANCE_RATE ? n : 0;
+}
+
+/** Money amount as text with exactly two decimals (no currency symbol). */
+export function formatMoney(n) {
+  return (Math.round(n * 100) / 100).toFixed(2);
+}
+
+export function pointsCsv(rows, { rate = 0 } = {}) {
+  const r0 = parseAllowanceRate(rate);
+  const header = r0 ? [...POINTS_COLUMNS, 'Allowance earned'] : POINTS_COLUMNS;
+  const lines = [header.map(csvCell).join(',')];
   for (const r of rows) {
-    lines.push([r.weekStart, r.name, r.done, r.assigned, r.points, r.possible, r.percent, r.streak, r.best].map(csvCell).join(','));
+    const cells = [r.weekStart, r.name, r.done, r.assigned, r.points, r.possible, r.percent, r.streak, r.best];
+    if (r0) cells.push(formatMoney(r.points * r0));
+    lines.push(cells.map(csvCell).join(','));
+  }
+  if (r0) {
+    const total = rows.reduce((sum, r) => sum + r.points, 0);
+    lines.push(['', 'Total', '', '', total, '', '', '', '', formatMoney(total * r0)].map(csvCell).join(','));
   }
   lines.push('');
   lines.push(csvCell('Points: 1 per 5 minutes of chore time (minimum 1). Made with Intelligent Chore Planning.'));
+  if (r0) lines.push(csvCell(`Allowance rate: ${formatMoney(r0)} per point.`));
   return `${lines.join('\r\n')}\r\n`;
 }

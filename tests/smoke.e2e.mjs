@@ -85,6 +85,16 @@ try {
   assert.match(csv, /^\ufeffWeek of,Person,/);
   assert.ok(csv.trim().split('\r\n').length >= 3, 'points report has people');
 
+  step = 'allowance rate';
+  await page.fill('#allowanceRate', '0.25');
+  await page.press('#allowanceRate', 'Tab');
+  const [paid] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Download points (CSV)")')]);
+  const paidCsv = await readFile(await paid.path(), 'utf8');
+  assert.match(paidCsv.split('\r\n')[0], /,Allowance earned$/);
+  assert.match(paidCsv, /Allowance rate: 0\.25 per point\./);
+  await page.fill('#allowanceRate', '');
+  await page.press('#allowanceRate', 'Tab');
+
   step = 'next week';
   await page.selectOption('#planFilter', '');
   await page.click('#nextWeekBtn');

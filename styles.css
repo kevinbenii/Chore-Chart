@@ -1652,3 +1652,8 @@ body.shared-view .hero { display: none !important; }
 .trade-card h2 { margin: 0 0 4px; }
 .trade-card .open-reason { margin-top: 8px; }
 @media print { .trade-actions, .trade-card { display: none !important; } }
+
+/* allowance rate (optional, per point) */
+.rate-field .rate-input { width: 5.5rem; padding: 0.2rem 0.4rem; border: 1px solid rgba(31, 42, 42, 0.176); border-radius: 6px; color: #1f2a2a; font: inherit; }
+.rate-field .rate-input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media print { .rate-field { display: none !important; } }
