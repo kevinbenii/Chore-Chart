@@ -1,6 +1,6 @@
 // Weekly points report (CSV) so a family can settle allowances or rewards in a spreadsheet.
 // Built in the browser and downloaded directly: nothing leaves the device.
-import { rewardStats } from './planner.js';
+import { rewardStats, chorePoints } from './planner.js';
 
 export const POINTS_COLUMNS = ['Week of', 'Person', 'Chores done', 'Chores assigned', 'Points earned', 'Points possible', 'Percent done', 'Current streak (days)', 'Best streak (days)'];
 
@@ -70,4 +70,31 @@ export function pointsCsv(rows, { rate = 0 } = {}) {
   lines.push(csvCell('Points: 1 per 5 minutes of chore time (minimum 1). Made with Intelligent Chore Planning.'));
   if (r0) lines.push(csvCell(`Allowance rate: ${formatMoney(r0)} per point.`));
   return `${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * Printable reward chart: one sheet per person with their chores by day, a tick box for each,
+ * and the points (and allowance, when a rate is set) they can earn this week.
+ * memberId limits it to one person. People with no chores are left out.
+ */
+export function rewardChart(members, chores, plan, { memberId = '', rate = 0 } = {}) {
+  if (!plan || !Array.isArray(plan.assignments)) return [];
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const r0 = parseAllowanceRate(rate);
+  const sheets = [];
+  for (const m of members) {
+    if (memberId && m.id !== memberId) continue;
+    const mine = plan.assignments.filter((a) => a.memberId === m.id && choreById.has(a.choreId) && Number.isInteger(a.day) && a.day >= 0 && a.day <= 6);
+    if (!mine.length) continue;
+    const days = Array.from({ length: 7 }, (_, day) => mine
+      .filter((a) => a.day === day)
+      .map((a) => {
+        const c = choreById.get(a.choreId);
+        return { name: c.name, minutes: c.minutes, points: chorePoints(c.minutes), done: Boolean(a.done) };
+      })
+      .sort((x, y) => x.name.localeCompare(y.name)));
+    const possible = days.flat().reduce((sum, x) => sum + x.points, 0);
+    sheets.push({ memberId: m.id, name: m.name, weekStart: plan.weekStart || '', days, chores: mine.length, possible, maxAllowance: r0 ? formatMoney(possible * r0) : '' });
+  }
+  return sheets;
 }

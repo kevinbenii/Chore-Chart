@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney } from '../src/report.js';
+import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart } from '../src/report.js';
 
 const members = [{ id: 'm1', name: 'Ama' }, { id: 'm2', name: '=HYPERLINK("x")' }, { id: 'm3', name: 'Kofi' }];
 const chores = [{ id: 'c1', name: 'Dishes', minutes: 15 }, { id: 'c2', name: 'Trash', minutes: 5 }];
@@ -71,4 +71,27 @@ test('pointsCsv ignores an invalid rate', () => {
   const csv = pointsCsv(pointsRows(members, chores, plan), { rate: 'lots' });
   assert.equal(csv.split('\r\n')[0], POINTS_COLUMNS.join(','));
   assert.doesNotMatch(csv, /Allowance/);
+});
+
+test('rewardChart builds one sheet per person with chores by day and points', () => {
+  const sheets = rewardChart(members, chores, plan);
+  assert.deepEqual(sheets.map((s) => s.name), ['Ama', '=HYPERLINK("x")']);
+  const ama = sheets[0];
+  assert.equal(ama.weekStart, '2026-12-14');
+  assert.equal(ama.days.length, 7);
+  assert.deepEqual(ama.days[0], [{ name: 'Dishes', minutes: 15, points: 3, done: true }]);
+  assert.deepEqual(ama.days[1], [{ name: 'Trash', minutes: 5, points: 1, done: false }]);
+  assert.equal(ama.possible, 4);
+  assert.equal(ama.chores, 2);
+  assert.equal(ama.maxAllowance, '');
+});
+
+test('rewardChart can show one person and adds the allowance at full points', () => {
+  const sheets = rewardChart(members, chores, plan, { memberId: 'm1', rate: '0.25' });
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].maxAllowance, '1.00');
+  assert.deepEqual(rewardChart(members, chores, plan, { memberId: 'm3' }), []);
+  assert.deepEqual(rewardChart(members, chores, null), []);
+  const bad = { assignments: [{ id: 'x', choreId: 'c1', day: 9, memberId: 'm1' }] };
+  assert.deepEqual(rewardChart(members, chores, bad), []);
 });

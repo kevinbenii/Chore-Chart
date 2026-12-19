@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -411,6 +411,8 @@ function renderPlan() {
   shareBtn?.addEventListener('click', () => shareList(focus));
   const pointsBtn = el('button', { className: 'btn btn-secondary share-btn', text: 'Download points (CSV)', attrs: { type: 'button', title: 'Points, chores done and streaks per person this week, for allowances or rewards' } });
   pointsBtn.addEventListener('click', downloadPoints);
+  const chartBtn = el('button', { className: 'btn btn-secondary share-btn', text: focus ? `Print ${focus.name}'s reward chart` : 'Print reward charts', attrs: { type: 'button', title: 'One sheet per person with tick boxes and the points they can earn this week' } });
+  chartBtn.addEventListener('click', () => printRewardCharts(focus?.id || ''));
   const savedRate = loadAllowanceRate();
   const rateInput = el('input', { className: 'rate-input', attrs: { id: 'allowanceRate', type: 'text', inputmode: 'decimal', maxlength: '7', placeholder: '0.00', autocomplete: 'off', 'aria-describedby': 'allowanceHint' } });
   rateInput.value = savedRate ? formatMoney(savedRate) : '';
@@ -439,7 +441,7 @@ function renderPlan() {
   });
   const header = el('div', { className: 'plan-header' }, [
     el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
-    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn, rateField, pointsBtn]),
+    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn, rateField, pointsBtn, chartBtn]),
     el('div', { className: 'share-box', attrs: { id: 'shareBox' } }),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
@@ -521,6 +523,47 @@ function renderPlan() {
 
   out.replaceChildren(header, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
 }
+
+/* ---------- printable reward chart ---------- */
+function printRewardCharts(memberId) {
+  const rate = loadAllowanceRate();
+  const sheets = rewardChart(state.members, state.chores, state.plan, { memberId, rate });
+  if (!sheets.length) return showToast('No chores to put on a chart this week.', 'error');
+  document.getElementById('rewardCharts')?.remove();
+  const wrap = el('section', { className: 'reward-charts', attrs: { id: 'rewardCharts', 'aria-hidden': 'true' } });
+  for (const s of sheets) {
+    const cols = s.days.map((items, day) => {
+      const list = el('ul', { className: 'reward-day-list' });
+      for (const x of items) {
+        list.append(el('li', {}, [
+          el('span', { className: `reward-box${x.done ? ' is-done' : ''}`, text: x.done ? '\u2713' : '' }),
+          el('span', { className: 'reward-chore', text: x.name }),
+          el('span', { className: 'reward-pts', text: `${x.points} pt${x.points === 1 ? '' : 's'}` }),
+        ]));
+      }
+      if (!items.length) list.append(el('li', { className: 'reward-free', text: 'Day off' }));
+      return el('div', { className: 'reward-day' }, [el('h3', { text: DAYS[day] }), list]);
+    });
+    const goal = s.maxAllowance
+      ? `Finish everything to earn ${s.possible} points (${s.maxAllowance} allowance).`
+      : `Finish everything to earn ${s.possible} points.`;
+    wrap.append(el('article', { className: 'reward-sheet' }, [
+      el('p', { className: 'reward-kicker', text: `Week of ${formatWeek(s.weekStart || mondayOf())}` }),
+      el('h2', { text: `${s.name}'s chore chart` }),
+      el('p', { className: 'reward-goal', text: goal }),
+      el('div', { className: 'reward-grid' }, cols),
+      el('div', { className: 'reward-total' }, [el('span', { text: 'Points earned: ________' }), el('span', { text: 'Grown-up check: ________' })]),
+      el('p', { className: 'reward-foot', text: 'Tick a box when the chore is done. 1 point per 5 minutes of chore time. Made with Intelligent Chore Planning.' }),
+    ]));
+  }
+  document.body.append(wrap);
+  document.body.classList.add('print-rewards');
+  window.print();
+}
+window.addEventListener('afterprint', () => {
+  document.body.classList.remove('print-rewards');
+  document.getElementById('rewardCharts')?.remove();
+});
 
 /* ---------- weekly points report ---------- */
 function downloadPoints() {

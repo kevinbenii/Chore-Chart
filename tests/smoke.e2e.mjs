@@ -95,6 +95,16 @@ try {
   await page.fill('#allowanceRate', '');
   await page.press('#allowanceRate', 'Tab');
 
+  step = 'reward chart';
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.click('#planOutput button:has-text("reward chart")');
+  assert.equal(await page.locator('#rewardCharts .reward-sheet').count(), 1, 'one sheet in the per-person view');
+  assert.equal(await page.locator('#rewardCharts .reward-day').count(), 7, 'seven days on the sheet');
+  assert.match(await page.textContent('#rewardCharts h2'), /chore chart$/);
+  assert.ok(await page.evaluate(() => document.body.classList.contains('print-rewards')));
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await page.locator('#rewardCharts').count(), 0, 'chart removed after printing');
+
   step = 'next week';
   await page.selectOption('#planFilter', '');
   await page.click('#nextWeekBtn');

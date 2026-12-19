@@ -1657,3 +1657,116 @@ body.shared-view .hero { display: none !important; }
 .rate-field .rate-input { width: 5.5rem; padding: 0.2rem 0.4rem; border: 1px solid rgba(31, 42, 42, 0.176); border-radius: 6px; color: #1f2a2a; font: inherit; }
 .rate-field .rate-input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media print { .rate-field { display: none !important; } }
+
+/* ==========================================================
+   Printable reward charts (built on demand, print only)
+   ========================================================== */
+.reward-charts {
+  display: none;
+}
+
+@media print {
+  body.print-rewards > *:not(.reward-charts) {
+    display: none !important;
+  }
+
+  body.print-rewards .reward-charts {
+    display: block;
+    color: #111111;
+    font-size: 11pt;
+  }
+
+  .reward-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .reward-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .reward-sheet h2 {
+    margin: 0 0 0.2rem;
+    font-size: 22pt;
+  }
+
+  .reward-kicker,
+  .reward-foot {
+    margin: 0;
+    color: #444444;
+    font-size: 9pt;
+  }
+
+  .reward-goal {
+    margin: 0.3rem 0 0.8rem;
+    font-weight: 600;
+  }
+
+  .reward-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border: 1px solid #555555;
+  }
+
+  .reward-day {
+    border-left: 1px solid #555555;
+    min-height: 3.2in;
+  }
+
+  .reward-day:first-child {
+    border-left: 0;
+  }
+
+  .reward-day h3 {
+    margin: 0;
+    padding: 0.25rem;
+    border-bottom: 1px solid #555555;
+    text-align: center;
+    font-size: 11pt;
+  }
+
+  .reward-day-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.3rem;
+    display: grid;
+    gap: 0.45rem;
+  }
+
+  .reward-day-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.1rem 0.3rem;
+    align-items: start;
+    font-size: 9.5pt;
+  }
+
+  .reward-box {
+    grid-row: span 2;
+    width: 0.22in;
+    height: 0.22in;
+    border: 1.5px solid #111111;
+    border-radius: 3px;
+    text-align: center;
+    line-height: 0.2in;
+  }
+
+  .reward-pts {
+    color: #444444;
+    font-size: 8pt;
+  }
+
+  .reward-free {
+    display: block !important;
+    color: #777777;
+    font-style: italic;
+  }
+
+  .reward-total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.8rem 0 0.4rem;
+    font-size: 12pt;
+  }
+}
