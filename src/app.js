@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, swapOptions, applySwap } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, badgesFor, swapOptions, applySwap } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -359,7 +359,13 @@ function rewardLine(memberId) {
   const r = rewardStats(memberId, state.chores, state.plan.assignments, { throughDay: Math.max(throughDay, 0) });
   if (!r.possible) return null;
   const streak = throughDay < 0 ? '' : r.streak > 0 ? ` \u00b7 ${r.streak}-day streak` : r.best > 0 ? ` \u00b7 best streak ${r.best} day${r.best === 1 ? '' : 's'}` : '';
-  return el('p', { className: 'member-points', text: `${r.points} of ${r.possible} points${streak}` });
+  const line = el('p', { className: 'member-points', text: `${r.points} of ${r.possible} points${streak}` });
+  if (throughDay < 0) return line;
+  const earned = badgesFor(r).filter((b) => b.earned);
+  if (!earned.length) return line;
+  const badges = el('ul', { className: 'member-badges', attrs: { 'aria-label': 'Badges earned this week' } },
+    earned.map((b) => el('li', { className: 'member-badge', text: b.label, attrs: { title: b.hint } })));
+  return el('div', { className: 'member-reward' }, [line, badges]);
 }
 
 function renderSummary(metrics) {
@@ -552,6 +558,13 @@ function printRewardCharts(memberId) {
       el('h2', { text: `${s.name}'s chore chart` }),
       el('p', { className: 'reward-goal', text: goal }),
       el('div', { className: 'reward-grid' }, cols),
+      el('div', { className: 'reward-badges' }, [
+        el('span', { className: 'reward-badges-title', text: 'Badges to earn:' }),
+        ...s.badges.map((b) => el('span', { className: `reward-badge${b.earned ? ' is-earned' : ''}` }, [
+          el('span', { className: 'reward-badge-dot', text: b.earned ? '\u2605' : '' }),
+          el('span', { text: `${b.label} (${b.hint.toLowerCase()})` }),
+        ])),
+      ]),
       el('div', { className: 'reward-total' }, [el('span', { text: 'Points earned: ________' }), el('span', { text: 'Grown-up check: ________' })]),
       el('p', { className: 'reward-foot', text: 'Tick a box when the chore is done. 1 point per 5 minutes of chore time. Made with Intelligent Chore Planning.' }),
     ]));

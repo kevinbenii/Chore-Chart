@@ -1324,6 +1324,29 @@ input:focus-visible {
   font-size: 0.8rem;
 }
 
+.member-reward {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+
+.member-badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.member-badge {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-primary, currentColor) 45%, transparent);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .member-points {
   display: inline-block;
   margin: 0.4rem 0 0;
@@ -1761,6 +1784,34 @@ body.shared-view .hero { display: none !important; }
     display: block !important;
     color: #777777;
     font-style: italic;
+  }
+
+  .reward-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.9rem;
+    margin-top: 0.6rem;
+    font-size: 9.5pt;
+  }
+
+  .reward-badges-title {
+    font-weight: 700;
+  }
+
+  .reward-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .reward-badge-dot {
+    width: 0.24in;
+    height: 0.24in;
+    border: 1.5px solid #111111;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 0.22in;
   }
 
   .reward-total {

@@ -461,3 +461,28 @@ export function rewardStats(memberId, chores, assignments, { throughDay = 6 } = 
   for (; i >= 0 && days[i].complete; i -= 1) streak += 1;
   return { points, possible, streak, best };
 }
+
+/**
+ * Badges a person can earn in a week, checked against rewardStats() output.
+ * Kept small and positive: each one is a clear, reachable goal for a child.
+ */
+export const BADGES = Object.freeze([
+  Object.freeze({ id: 'first', label: 'First chore', hint: 'Finish any chore' }),
+  Object.freeze({ id: 'half', label: 'Halfway', hint: 'Earn half your points' }),
+  Object.freeze({ id: 'streak3', label: '3-day streak', hint: 'Finish every chore 3 days in a row' }),
+  Object.freeze({ id: 'full', label: 'Full week', hint: 'Finish every chore this week' }),
+]);
+
+/** Every badge with earned true/false for one person's stats ({ points, possible, best }). */
+export function badgesFor(stats) {
+  const points = Number(stats?.points) || 0;
+  const possible = Number(stats?.possible) || 0;
+  const best = Number(stats?.best) || 0;
+  const earned = {
+    first: points > 0,
+    half: possible > 0 && points * 2 >= possible,
+    streak3: best >= 3,
+    full: possible > 0 && points >= possible,
+  };
+  return BADGES.map((b) => ({ ...b, earned: earned[b.id] === true }));
+}

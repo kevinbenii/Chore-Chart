@@ -1,6 +1,6 @@
 // Weekly points report (CSV) so a family can settle allowances or rewards in a spreadsheet.
 // Built in the browser and downloaded directly: nothing leaves the device.
-import { rewardStats, chorePoints } from './planner.js';
+import { rewardStats, chorePoints, badgesFor } from './planner.js';
 
 export const POINTS_COLUMNS = ['Week of', 'Person', 'Chores done', 'Chores assigned', 'Points earned', 'Points possible', 'Percent done', 'Current streak (days)', 'Best streak (days)'];
 
@@ -94,7 +94,8 @@ export function rewardChart(members, chores, plan, { memberId = '', rate = 0 } =
       })
       .sort((x, y) => x.name.localeCompare(y.name)));
     const possible = days.flat().reduce((sum, x) => sum + x.points, 0);
-    sheets.push({ memberId: m.id, name: m.name, weekStart: plan.weekStart || '', days, chores: mine.length, possible, maxAllowance: r0 ? formatMoney(possible * r0) : '' });
+    const badges = badgesFor(rewardStats(m.id, chores, mine));
+    sheets.push({ memberId: m.id, name: m.name, weekStart: plan.weekStart || '', days, chores: mine.length, possible, maxAllowance: r0 ? formatMoney(possible * r0) : '', badges });
   }
   return sheets;
 }

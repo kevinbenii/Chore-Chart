@@ -95,3 +95,10 @@ test('rewardChart can show one person and adds the allowance at full points', ()
   const bad = { assignments: [{ id: 'x', choreId: 'c1', day: 9, memberId: 'm1' }] };
   assert.deepEqual(rewardChart(members, chores, bad), []);
 });
+
+test('rewardChart lists every badge with what is already earned', () => {
+  const [ama, other] = rewardChart(members, chores, plan);
+  assert.deepEqual(ama.badges.map((b) => b.id), ['first', 'half', 'streak3', 'full']);
+  assert.deepEqual(ama.badges.filter((b) => b.earned).map((b) => b.id), ['first', 'half']);
+  assert.deepEqual(other.badges.filter((b) => b.earned).map((b) => b.id), ['first', 'half', 'full']);
+});
