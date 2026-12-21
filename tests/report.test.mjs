@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart } from '../src/report.js';
+import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart, todayStatus } from '../src/report.js';
 
 const members = [{ id: 'm1', name: 'Ama' }, { id: 'm2', name: '=HYPERLINK("x")' }, { id: 'm3', name: 'Kofi' }];
 const chores = [{ id: 'c1', name: 'Dishes', minutes: 15 }, { id: 'c2', name: 'Trash', minutes: 5 }];
@@ -101,4 +101,16 @@ test('rewardChart lists every badge with what is already earned', () => {
   assert.deepEqual(ama.badges.map((b) => b.id), ['first', 'half', 'streak3', 'full']);
   assert.deepEqual(ama.badges.filter((b) => b.earned).map((b) => b.id), ['first', 'half']);
   assert.deepEqual(other.badges.filter((b) => b.earned).map((b) => b.id), ['first', 'half', 'full']);
+});
+
+test('todayStatus counts today\'s chores and lists the open ones with who has them', () => {
+  const asg = [...plan.assignments, { id: 'a5', choreId: 'c1', day: 0, memberId: null, done: false }, { id: 'a6', choreId: 'c2', day: 0, memberId: 'm3', done: false }];
+  const t = todayStatus(members, chores, asg, 0);
+  assert.equal(t.total, 4);
+  assert.equal(t.done, 2);
+  assert.deepEqual(t.open, [{ chore: 'Dishes', who: 'Needs a helper' }, { chore: 'Trash', who: 'Kofi' }]);
+  assert.deepEqual(todayStatus(members, chores, asg, 0, 'm1'), { total: 1, done: 1, open: [] });
+  assert.equal(todayStatus(members, chores, asg, 5).total, 0);
+  assert.equal(todayStatus(members, chores, asg, 7), null);
+  assert.equal(todayStatus(members, chores, null, 0), null);
 });

@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, todayStatus } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -389,6 +389,22 @@ function renderSummary(metrics) {
   return el('div', {}, [stats, el('div', { className: 'member-grid' }, cards)]);
 }
 
+// "Today" strip above the week: done count and what is still open today (for everyone or one person).
+function renderToday(day, focus) {
+  const t = todayStatus(state.members, state.chores, state.plan.assignments, day, focus?.id || '');
+  if (!t) return null;
+  const who = focus ? `${focus.name}\u2019s chores today` : 'Today';
+  let text;
+  if (t.total === 0) text = `${who}: nothing planned.`;
+  else if (t.open.length === 0) text = `${who}: all ${t.total} done. Great work!`;
+  else {
+    const shown = t.open.slice(0, 6).map((o) => (focus ? o.chore : `${o.chore} (${o.who})`));
+    const more = t.open.length > shown.length ? ` and ${t.open.length - shown.length} more` : '';
+    text = `${who}: ${t.done} of ${t.total} done. Still open: ${shown.join(', ')}${more}.`;
+  }
+  return el('p', { className: `today-status${t.total > 0 && t.open.length === 0 ? ' is-complete' : ''}`, text, attrs: { id: 'todayStatus' } });
+}
+
 function renderPlan() {
   const out = els.planOutput;
   if (!state.plan || state.plan.assignments.length === 0) {
@@ -453,6 +469,8 @@ function renderPlan() {
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
       : null,
   ]);
+
+  const todayLine = isThisWeek ? renderToday(today, focus) : null;
 
   const columns = DAYS.map((dayName, day) => {
     const items = assignmentsFor(state.plan.assignments, focusMemberId).filter((a) => a.day === day && chores.has(a.choreId));
@@ -524,10 +542,14 @@ function renderPlan() {
       list.append(li);
     }
     if (items.length === 0) list.append(el('li', { className: 'day-empty', text: 'No chores' }));
-    return el('section', { className: `day-column${isThisWeek && day === today ? ' is-today' : ''}`, attrs: { 'aria-label': dayName } }, [el('h4', { text: dayName }), list]);
+    const isToday = isThisWeek && day === today;
+    return el('section', { className: `day-column${isToday ? ' is-today' : ''}`, attrs: { 'aria-label': isToday ? `${dayName}, today` : dayName } }, [
+      el('h4', { text: isToday ? `${dayName} \u00b7 today` : dayName, attrs: isToday ? { 'aria-current': 'date' } : {} }),
+      list,
+    ]);
   });
 
-  out.replaceChildren(header, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
+  out.replaceChildren(header, todayLine, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
 }
 
 /* ---------- printable reward chart ---------- */

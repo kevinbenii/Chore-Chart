@@ -99,3 +99,18 @@ export function rewardChart(members, chores, plan, { memberId = '', rate = 0 } =
   }
   return sheets;
 }
+
+/**
+ * Today's progress for the plan header: how many of today's chores are done and which are still open,
+ * optionally for one person. Open items list the chore and who has it ("Needs a helper" if nobody).
+ */
+export function todayStatus(members, chores, assignments, day, memberId = '') {
+  if (!Array.isArray(assignments) || !Number.isInteger(day) || day < 0 || day > 6) return null;
+  const choreName = new Map(chores.map((c) => [c.id, c.name]));
+  const memberName = new Map(members.map((m) => [m.id, m.name]));
+  const items = assignments.filter((a) => a.day === day && choreName.has(a.choreId) && (!memberId || a.memberId === memberId));
+  const open = items
+    .filter((a) => !a.done)
+    .map((a) => ({ chore: choreName.get(a.choreId), who: memberName.get(a.memberId) || 'Needs a helper' }));
+  return { total: items.length, done: items.length - open.length, open };
+}

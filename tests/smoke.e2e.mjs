@@ -46,6 +46,8 @@ try {
   assert.equal(await page.locator('#planOutput .member-card').count(), 5, 'five member cards');
   assert.equal(await page.locator('#planOutput .day-column').count(), 7, 'seven day columns');
   assert.match(await page.textContent('#planOutput .plan-stats'), /Balance score: \d+\/100/);
+  assert.match(await page.textContent('#todayStatus'), /^Today: (\d+ of \d+ done|all \d+ done|nothing planned)/, 'today strip');
+  assert.equal(await page.locator('#planOutput h4[aria-current="date"]').count(), 1, 'today column marked');
 
   step = 'per-person view';
   const firstPerson = await page.$eval('#planFilter option:nth-child(2)', (o) => o.value);

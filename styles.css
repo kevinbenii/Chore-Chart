@@ -1821,3 +1821,14 @@ body.shared-view .hero { display: none !important; }
     font-size: 12pt;
   }
 }
+
+/* Today strip above the week grid */
+.today-status {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-medium);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+.today-status.is-complete { border-left-color: #15803d; }
+@media print { .today-status { display: none; } }
