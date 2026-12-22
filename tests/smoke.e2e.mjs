@@ -109,9 +109,15 @@ try {
 
   step = 'next week';
   await page.selectOption('#planFilter', '');
+  await page.locator('#planOutput .day-item input[type=checkbox]:enabled').first().check();
   await page.click('#nextWeekBtn');
   await page.waitForSelector('#planOutput .member-card');
   assert.equal(await page.locator('#planOutput .member-card').count(), 5);
+
+  step = 'past weeks';
+  await page.click('#pastWeeks summary');
+  assert.equal(await page.locator('#pastWeeks thead th').count(), 3, 'person, one past week, total');
+  assert.ok(await page.locator('#pastWeeks tbody tr').count() >= 1, 'past week has people');
 
   assert.deepEqual(problems, [], 'no console errors, page errors or failed requests');
   console.log('smoke: ok');

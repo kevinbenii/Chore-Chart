@@ -17,12 +17,13 @@ export const LIMITS = Object.freeze({
   choreMinutes: [1, 180],
   timesPerWeek: [1, 7],
   minAge: [2, 18],
+  pastWeeks: 12,
 });
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function emptyState() {
-  return { version: 2, members: [], chores: [], plan: null, history: [] };
+  return { version: 2, members: [], chores: [], plan: null, history: [], past: [] };
 }
 
 export function cleanText(value, max = LIMITS.nameLength) {
@@ -108,6 +109,29 @@ function sanitizeAssignments(raw, members, chores) {
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_WEEK_POINTS = 7 * LIMITS.chores * 36; // 180 minutes = 36 points
+
+/** Weekly point totals kept after a new week is planned. Removing a person removes their totals. */
+function sanitizePast(raw, members) {
+  if (!Array.isArray(raw)) return [];
+  const memberIds = new Set(members.map((m) => m.id));
+  const weeks = new Map();
+  for (const w of raw.slice(-4 * LIMITS.pastWeeks)) {
+    if (!w || typeof w !== 'object' || !DATE_PATTERN.test(String(w.weekStart)) || !Array.isArray(w.rows)) continue;
+    const seen = new Set();
+    const rows = [];
+    for (const r of w.rows.slice(0, LIMITS.members)) {
+      const points = cleanInt(r?.points, [0, MAX_WEEK_POINTS]);
+      const possible = cleanInt(r?.possible, [1, MAX_WEEK_POINTS]);
+      if (points === null || possible === null || points > possible) continue;
+      if (!memberIds.has(r.memberId) || seen.has(r.memberId)) continue;
+      seen.add(r.memberId);
+      rows.push({ memberId: r.memberId, points, possible });
+    }
+    if (rows.length) weeks.set(String(w.weekStart), { weekStart: String(w.weekStart), rows });
+  }
+  return [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart)).slice(-LIMITS.pastWeeks);
+}
 
 export function sanitizeState(raw) {
   const state = emptyState();
@@ -129,6 +153,7 @@ export function sanitizeState(raw) {
     };
   }
   state.history = sanitizeAssignments(raw.history, state.members, state.chores);
+  state.past = sanitizePast(raw.past, state.members);
   return state;
 }
 

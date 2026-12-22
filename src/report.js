@@ -114,3 +114,36 @@ export function todayStatus(members, chores, assignments, day, memberId = '') {
     .map((a) => ({ chore: choreName.get(a.choreId), who: memberName.get(a.memberId) || 'Needs a helper' }));
   return { total: items.length, done: items.length - open.length, open };
 }
+
+/**
+ * Past weeks with the outgoing plan's point totals added, for when a different week is planned.
+ * A week where nobody earned a point is not recorded, so skipping ahead never adds empty weeks
+ * or overwrites a real one. Re-recording a week replaces its earlier totals.
+ */
+export function recordWeek(past, members, chores, plan) {
+  const kept = Array.isArray(past) ? past : [];
+  if (!plan?.weekStart || !Array.isArray(plan.assignments)) return kept;
+  const rows = members
+    .map((m) => ({ memberId: m.id, ...rewardStats(m.id, chores, plan.assignments) }))
+    .filter((r) => r.possible > 0)
+    .map(({ memberId, points, possible }) => ({ memberId, points, possible }));
+  if (!rows.some((r) => r.points > 0)) return kept;
+  return [...kept.filter((w) => w.weekStart !== plan.weekStart), { weekStart: plan.weekStart, rows }]
+    .sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+}
+
+/**
+ * Table of points for the last few recorded weeks before the one on screen, optionally for one person.
+ * Returns { weeks: [iso], rows: [{ name, points: [number|null], total }] }, or null with no past weeks.
+ */
+export function pastPoints(members, past, beforeWeek, { memberId = '', count = 4 } = {}) {
+  const weeks = (Array.isArray(past) ? past : []).filter((w) => w.weekStart < beforeWeek).slice(-count);
+  const rows = members
+    .filter((m) => !memberId || m.id === memberId)
+    .map((m) => {
+      const points = weeks.map((w) => w.rows.find((r) => r.memberId === m.id)?.points ?? null);
+      return { name: m.name, points, total: points.reduce((sum, p) => sum + (p ?? 0), 0) };
+    })
+    .filter((r) => r.points.some((p) => p !== null));
+  return rows.length ? { weeks: weeks.map((w) => w.weekStart), rows } : null;
+}

@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, todayStatus } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, todayStatus, recordWeek, pastPoints } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -187,6 +187,7 @@ function makePlan(weekStart, history) {
   }
   state = sanitizeState(state);
   state.history = history;
+  if (state.plan && state.plan.weekStart !== weekStart) state.past = recordWeek(state.past, state.members, state.chores, state.plan);
   state.plan = {
     weekStart,
     signature: householdSignature(state),
@@ -405,6 +406,26 @@ function renderToday(day, focus) {
   return el('p', { className: `today-status${t.total > 0 && t.open.length === 0 ? ' is-complete' : ''}`, text, attrs: { id: 'todayStatus' } });
 }
 
+// Points from the last four recorded weeks, so a month of effort adds up in one place.
+function renderPastWeeks() {
+  const t = pastPoints(state.members, state.past, state.plan.weekStart, { memberId: focusMemberId });
+  if (!t) return null;
+  const head = el('tr', {}, [
+    el('th', { text: 'Person', attrs: { scope: 'col' } }),
+    ...t.weeks.map((w) => el('th', { text: formatWeek(w), attrs: { scope: 'col' } })),
+    el('th', { text: 'Total', attrs: { scope: 'col' } }),
+  ]);
+  const body = t.rows.map((r) => el('tr', {}, [
+    el('th', { text: r.name, attrs: { scope: 'row' } }),
+    ...r.points.map((p) => el('td', { text: p === null ? '\u2013' : String(p) })),
+    el('td', { className: 'past-total', text: String(r.total) }),
+  ]));
+  return el('details', { className: 'past-weeks', attrs: { id: 'pastWeeks' } }, [
+    el('summary', { text: `Points from past weeks (${t.weeks.length})` }),
+    el('div', { className: 'past-scroll' }, [el('table', {}, [el('thead', {}, [head]), el('tbody', {}, body)])]),
+  ]);
+}
+
 function renderPlan() {
   const out = els.planOutput;
   if (!state.plan || state.plan.assignments.length === 0) {
@@ -549,7 +570,7 @@ function renderPlan() {
     ]);
   });
 
-  out.replaceChildren(header, todayLine, renderSummary(metrics), el('div', { className: 'week-grid' }, columns));
+  out.replaceChildren(header, todayLine, renderSummary(metrics), el('div', { className: 'week-grid' }, columns), renderPastWeeks() || '');
 }
 
 /* ---------- printable reward chart ---------- */

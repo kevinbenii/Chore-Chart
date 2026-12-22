@@ -1832,3 +1832,13 @@ body.shared-view .hero { display: none !important; }
 }
 .today-status.is-complete { border-left-color: #15803d; }
 @media print { .today-status { display: none; } }
+
+.past-weeks { margin-top: 1rem; }
+.past-weeks summary { cursor: pointer; font-weight: 600; }
+.past-scroll { overflow-x: auto; }
+.past-weeks table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.875rem; }
+.past-weeks th,
+.past-weeks td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--color-border); text-align: right; font-variant-numeric: tabular-nums; }
+.past-weeks th:first-child { text-align: left; }
+.past-total { font-weight: 700; }
+@media print { .past-weeks { display: none; } }

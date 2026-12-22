@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart, todayStatus } from '../src/report.js';
+import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart, todayStatus, recordWeek, pastPoints } from '../src/report.js';
 
 const members = [{ id: 'm1', name: 'Ama' }, { id: 'm2', name: '=HYPERLINK("x")' }, { id: 'm3', name: 'Kofi' }];
 const chores = [{ id: 'c1', name: 'Dishes', minutes: 15 }, { id: 'c2', name: 'Trash', minutes: 5 }];
@@ -113,4 +113,26 @@ test('todayStatus counts today\'s chores and lists the open ones with who has th
   assert.equal(todayStatus(members, chores, asg, 5).total, 0);
   assert.equal(todayStatus(members, chores, asg, 7), null);
   assert.equal(todayStatus(members, chores, null, 0), null);
+});
+
+test('recordWeek keeps point totals, replaces the same week and skips weeks with no points', () => {
+  const past = recordWeek([], members, chores, plan);
+  assert.deepEqual(past, [{ weekStart: '2026-12-14', rows: [{ memberId: 'm1', points: 3, possible: 4 }, { memberId: 'm2', points: 1, possible: 1 }] }]);
+  const undone = { ...plan, assignments: plan.assignments.map((a) => ({ ...a, done: false })) };
+  assert.equal(recordWeek(past, members, chores, undone), past);
+  const allDone = { ...plan, assignments: plan.assignments.map((a) => ({ ...a, done: true })) };
+  const again = recordWeek(past, members, chores, allDone);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].rows[0].points, 4);
+  assert.deepEqual(recordWeek(undefined, members, chores, null), []);
+});
+
+test('pastPoints shows the last weeks before the current one, with totals', () => {
+  const week = (weekStart, points) => ({ weekStart, rows: [{ memberId: 'm1', points, possible: 9 }] });
+  const past = [week('2026-11-16', 1), week('2026-11-23', 2), week('2026-11-30', 3), week('2026-12-07', 4), week('2026-12-14', 5), week('2026-12-21', 6)];
+  const t = pastPoints(members, past, '2026-12-21');
+  assert.deepEqual(t.weeks, ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14']);
+  assert.deepEqual(t.rows, [{ name: 'Ama', points: [2, 3, 4, 5], total: 14 }]);
+  assert.equal(pastPoints(members, past, '2026-12-21', { memberId: 'm3' }), null);
+  assert.equal(pastPoints(members, [], '2026-12-21'), null);
 });

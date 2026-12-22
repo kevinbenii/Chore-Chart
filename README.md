@@ -19,6 +19,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Rotation**: "Plan next week" moves chores to different people where it can, so the same child is not stuck with the same job.
 - **Completion tracking** with per-person progress and a balance score. A "Today" line above the week shows how many of today's chores are done and which are still open (for everyone or one person).
 - **Points and streaks:** every chore earns points (one per 5 minutes) when it is ticked off, and each person sees their points and how many days in a row they finished everything, a simple motivator for kids. Four badges (First chore, Halfway, 3-day streak, Full week) show on member cards once earned and as goals on the printable reward chart. "Download points (CSV)" saves everyone's points, chores done and streaks for the week, ready for an allowance spreadsheet. Set an optional "Allowance per point" (kept only in this browser) and the file adds each person's allowance and a total.
+- **Points from past weeks:** when you plan a new week, each person's points for the week you are leaving are kept (up to 12 weeks, only in your browser), and a table under the plan adds up the last four.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
 - **Per-person view:** pick a family member to see and print only their chores for the week.

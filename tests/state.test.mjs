@@ -104,3 +104,15 @@ test('member "rather not" lists are cleaned and pruned to existing chores', asyn
   changed.members[1].avoid = ['c2'];
   assert.notEqual(householdSignature(s), householdSignature(changed), 'changing a preference marks the plan out of date');
 });
+
+test('past weeks: bad rows, unknown people and extra weeks are dropped', () => {
+  const members = [{ id: 'm1', name: 'Ama', age: 10 }];
+  const good = { memberId: 'm1', points: 3, possible: 5 };
+  const clean = (past) => sanitizeState({ members, past }).past;
+  assert.deepEqual(clean([{ weekStart: '2026-12-14', rows: [good, good, { ...good, memberId: 'gone' }] }]), [{ weekStart: '2026-12-14', rows: [good] }]);
+  assert.deepEqual(clean([null, { weekStart: 'x', rows: [good] }, { weekStart: '2026-12-14', rows: [{ ...good, points: 9 }] }, { weekStart: '2026-12-14', rows: [{ ...good, points: '<b>' }] }]), []);
+  assert.deepEqual(clean('nope'), []);
+  const many = Array.from({ length: 20 }, (_, i) => ({ weekStart: addDays('2026-01-05', 7 * i), rows: [good] }));
+  assert.equal(clean(many).length, LIMITS.pastWeeks);
+  assert.equal(clean(many).at(-1).weekStart, many.at(-1).weekStart);
+});
