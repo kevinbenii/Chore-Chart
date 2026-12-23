@@ -56,6 +56,15 @@ try {
   assert.equal(await page.locator('#planOutput .member-card').count(), 1, 'filtered to one person');
   assert.ok(await page.locator('#planOutput option', { hasText: 'Trade with...' }).count() > 0, 'trade menus shown');
 
+  step = 'sick or away';
+  if (await page.locator('#coverDay').count()) { // hidden late in the week when nothing is left to do
+    await page.selectOption('#coverDay', { index: 1 });
+    assert.match(await page.textContent('#coverPreview button'), /^(Hand over|Mark as open:) \d+ chores?$/);
+    assert.ok(await page.locator('#coverPreview li').count() > 0, 'cover preview lists chores');
+    await page.selectOption('#coverDay', '');
+    assert.equal(await page.locator('#coverPreview li').count(), 0, 'preview clears without changing the plan');
+  }
+
   step = 'trade request';
   const swap = page.locator('#planOutput .swap-select').first();
   const choice = await swap.locator('option:nth-child(2)').getAttribute('value');

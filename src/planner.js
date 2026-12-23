@@ -414,6 +414,40 @@ export function applySwap(members, chores, assignments, assignmentId, otherId) {
   return true;
 }
 
+/**
+ * Cover for someone who is sick or away for a day: who could take each of their open chores.
+ * Keeps every age, availability and daily time limit; prefers people who did not mark the chore
+ * "rather not", then whoever has the lightest day. memberId is null when nobody can take it.
+ */
+export function coverPlan(members, chores, assignments, memberId, day) {
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const load = new Map(members.map((m) => [m.id, 0]));
+  for (const a of assignments) {
+    if (a.day === day && load.has(a.memberId) && choreById.has(a.choreId)) load.set(a.memberId, load.get(a.memberId) + choreById.get(a.choreId).minutes);
+  }
+  return assignments
+    .filter((a) => a.memberId === memberId && a.day === day && !a.done && choreById.has(a.choreId))
+    .map((a) => ({ id: a.id, chore: choreById.get(a.choreId) }))
+    .sort((x, y) => y.chore.minAge - x.chore.minAge || y.chore.minutes - x.chore.minutes || byId(x.id, y.id))
+    .map(({ id, chore }) => {
+      const share = (m) => (load.get(m.id) + chore.minutes) / m.minutesPerDay;
+      const dislikes = (m) => ((m.avoid || []).includes(chore.id) ? 1 : 0);
+      const [helper] = members
+        .filter((m) => m.id !== memberId && isEligible(m, { day, minAge: chore.minAge, minutes: chore.minutes }) && share(m) <= 1)
+        .sort((x, y) => dislikes(x) - dislikes(y) || share(x) - share(y) || byId(x.id, y.id));
+      if (helper) load.set(helper.id, load.get(helper.id) + chore.minutes);
+      return { id, choreId: chore.id, memberId: helper ? helper.id : null };
+    });
+}
+
+/** Apply a cover plan. Returns how many chores found a helper and how many are still open. */
+export function applyCover(assignments, cover) {
+  const next = new Map(cover.map((c) => [c.id, c.memberId]));
+  for (const a of assignments) if (next.has(a.id) && !a.done) a.memberId = next.get(a.id);
+  const covered = cover.filter((c) => c.memberId).length;
+  return { covered, open: cover.length - covered };
+}
+
 /** Assignments to show for one person (or everyone when memberId is empty or unknown). */
 export function assignmentsFor(assignments, memberId, members = null) {
   if (!memberId) return assignments;

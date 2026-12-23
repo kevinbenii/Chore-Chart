@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, badgesFor, swapOptions, applySwap } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, badgesFor, swapOptions, applySwap, coverPlan, applyCover } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -406,6 +406,34 @@ function renderToday(day, focus) {
   return el('p', { className: `today-status${t.total > 0 && t.open.length === 0 ? ' is-complete' : ''}`, text, attrs: { id: 'todayStatus' } });
 }
 
+// "Sick or away": pick a day, see who would cover each open chore, then hand them over.
+function renderCover(member, fromDay) {
+  const openOn = (day) => state.plan.assignments.filter((a) => a.memberId === member.id && a.day === day && !a.done).length;
+  const days = DAYS.map((name, day) => ({ name, day, open: openOn(day) })).filter((d) => d.day >= fromDay && d.open > 0);
+  if (days.length === 0 || state.members.length < 2) return null;
+  const select = el('select', { className: 'assign-select', attrs: { id: 'coverDay' } });
+  select.append(el('option', { text: 'Pick a day', attrs: { value: '' } }));
+  for (const d of days) select.append(el('option', { text: `${d.name} (${d.open} open)`, attrs: { value: String(d.day) } }));
+  const preview = el('div', { className: 'cover-preview', attrs: { id: 'coverPreview' } });
+  select.addEventListener('change', () => {
+    preview.replaceChildren();
+    if (select.value === '') return;
+    const cover = coverPlan(state.members, state.chores, state.plan.assignments, member.id, Number(select.value));
+    const names = new Map(state.members.map((m) => [m.id, m.name]));
+    const list = el('ul', {}, cover.map((c) => el('li', { text: `${choreById().get(c.choreId).name}: ${names.get(c.memberId) || 'nobody is free, needs a helper'}` })));
+    const go = el('button', { className: 'btn btn-small', text: `${cover.some((c) => c.memberId) ? 'Hand over' : 'Mark as open:'} ${cover.length} chore${cover.length === 1 ? '' : 's'}`, attrs: { type: 'button' } });
+    go.addEventListener('click', () => {
+      const r = applyCover(state.plan.assignments, cover);
+      commit(`${r.covered} covered for ${member.name}${r.open ? `, ${r.open} still need${r.open === 1 ? 's' : ''} a helper` : ''}.`, r.open ? 'info' : 'success');
+    });
+    preview.replaceChildren(list, go);
+  });
+  return el('div', { className: 'cover-box' }, [
+    el('label', { className: 'plan-filter', attrs: { for: 'coverDay' } }, [el('span', { text: `${member.name} is sick or away on ` }), select]),
+    preview,
+  ]);
+}
+
 // Points from the last four recorded weeks, so a month of effort adds up in one place.
 function renderPastWeeks() {
   const t = pastPoints(state.members, state.past, state.plan.weekStart, { memberId: focusMemberId });
@@ -491,6 +519,7 @@ function renderPlan() {
       : null,
   ]);
 
+  const coverBox = focus ? renderCover(focus, isThisWeek ? today : 0) : null;
   const todayLine = isThisWeek ? renderToday(today, focus) : null;
 
   const columns = DAYS.map((dayName, day) => {
@@ -570,7 +599,7 @@ function renderPlan() {
     ]);
   });
 
-  out.replaceChildren(header, todayLine, renderSummary(metrics), el('div', { className: 'week-grid' }, columns), renderPastWeeks() || '');
+  out.replaceChildren(header, todayLine || '', coverBox || '', renderSummary(metrics), el('div', { className: 'week-grid' }, columns), renderPastWeeks() || '');
 }
 
 /* ---------- printable reward chart ---------- */
