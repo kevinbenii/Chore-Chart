@@ -19,7 +19,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, todayStatus, recordWeek, pastPoints } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, weekText, todayStatus, recordWeek, pastPoints } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -484,6 +484,8 @@ function renderPlan() {
   pointsBtn.addEventListener('click', downloadPoints);
   const chartBtn = el('button', { className: 'btn btn-secondary share-btn', text: focus ? `Print ${focus.name}'s reward chart` : 'Print reward charts', attrs: { type: 'button', title: 'One sheet per person with tick boxes and the points they can earn this week' } });
   chartBtn.addEventListener('click', () => printRewardCharts(focus?.id || ''));
+  const textBtn = el('button', { className: 'btn btn-secondary share-btn', text: 'Copy week as text', attrs: { type: 'button', title: 'Plain text of this week\u2019s chores to paste into a family chat' } });
+  textBtn.addEventListener('click', () => copyWeekText(focus?.id || ''));
   const savedRate = loadAllowanceRate();
   const rateInput = el('input', { className: 'rate-input', attrs: { id: 'allowanceRate', type: 'text', inputmode: 'decimal', maxlength: '7', placeholder: '0.00', autocomplete: 'off', 'aria-describedby': 'allowanceHint' } });
   rateInput.value = savedRate ? formatMoney(savedRate) : '';
@@ -512,7 +514,7 @@ function renderPlan() {
   });
   const header = el('div', { className: 'plan-header' }, [
     el('h3', { text: focus ? `Week of ${formatWeek(state.plan.weekStart)} \u00b7 chores for ${focus.name}` : `Week of ${formatWeek(state.plan.weekStart)}` }),
-    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, icsBtn, rateField, pointsBtn, chartBtn]),
+    el('div', { className: 'plan-tools' }, [el('label', { className: 'plan-filter' }, [el('span', { text: 'Show chores for ' }), filter]), shareBtn, textBtn, icsBtn, rateField, pointsBtn, chartBtn]),
     el('div', { className: 'share-box', attrs: { id: 'shareBox' } }),
     state.plan.signature !== householdSignature(state)
       ? el('p', { className: 'plan-warning', text: 'Your household or chores changed since this plan was made. Plan again to include the changes.' })
@@ -715,6 +717,24 @@ async function shareList(member) {
     field.focus();
     field.select();
     showToast('Copy the link from the box below the plan header.');
+  }
+}
+
+/* ---------- plain text for a family chat ---------- */
+async function copyWeekText(memberId) {
+  const text = weekText(state.members, state.chores, state.plan, { memberId, weekLabel: formatWeek(state.plan.weekStart) });
+  if (!text) return showToast('No chores to copy this week.', 'error');
+  try {
+    await navigator.clipboard.writeText(text);
+    document.getElementById('shareBox')?.replaceChildren();
+    showToast('Week copied. Paste it into your family chat.');
+  } catch {
+    const field = el('textarea', { className: 'share-url share-text', attrs: { readonly: '', rows: '8', 'aria-label': 'This week\u2019s chores as text' } });
+    field.value = text;
+    document.getElementById('shareBox')?.replaceChildren(field);
+    field.focus();
+    field.select();
+    showToast('Copy the text from the box below the plan header.');
   }
 }
 

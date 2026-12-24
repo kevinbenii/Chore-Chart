@@ -49,6 +49,12 @@ try {
   assert.match(await page.textContent('#todayStatus'), /^Today: (\d+ of \d+ done|all \d+ done|nothing planned)/, 'today strip');
   assert.equal(await page.locator('#planOutput h4[aria-current="date"]').count(), 1, 'today column marked');
 
+  step = 'week as text';
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copiedText = t; } } }));
+  await page.click('#planOutput button:has-text("Copy week as text")');
+  await page.waitForFunction(() => window.copiedText);
+  assert.match(await page.evaluate(() => window.copiedText), /^Chores, week of .+\n\n(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\n- .+: .+ \(\d+ min\)/);
+
   step = 'per-person view';
   const firstPerson = await page.$eval('#planFilter option:nth-child(2)', (o) => o.value);
   await page.selectOption('#planFilter', firstPerson);

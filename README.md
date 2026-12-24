@@ -27,6 +27,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Sick or away:** in a person's view, pick a day they can't help and the planner shows who could cover each open chore, within everyone's age, day and time limits, before you hand them over.
 - **"Rather not do" preferences:** each person can mark chores they dislike. The planner treats this as a soft cost, never a rule, so fairness and coverage come first. On the sample family, marking each person's most frequent chore cut "rather not" assignments from 13 to 5 with the same coverage and balance.
 - **Share links:** send one person a read-only link to their chores for the week. The list lives in the link fragment, so there is no server, account or upload.
+- **Copy week as text:** copy everyone's chores (or one person's) as plain text, by day, to paste into a family group chat.
 - **Add to calendar:** download one person's week as a calendar file (.ics, one all-day event per chore) for Google, Apple or Outlook calendar, from the planner or from a share link. Built in the browser; nothing is uploaded.
 - **Print, export and import** a plan as a file. Plans from the original single-child generator are migrated automatically.
 - Responsive and keyboard accessible, with a skip link and labelled controls.

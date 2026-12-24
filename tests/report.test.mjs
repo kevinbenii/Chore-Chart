@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart, todayStatus, recordWeek, pastPoints } from '../src/report.js';
+import { csvCell, pointsRows, pointsCsv, POINTS_COLUMNS, parseAllowanceRate, formatMoney, rewardChart, weekText, todayStatus, recordWeek, pastPoints } from '../src/report.js';
 
 const members = [{ id: 'm1', name: 'Ama' }, { id: 'm2', name: '=HYPERLINK("x")' }, { id: 'm3', name: 'Kofi' }];
 const chores = [{ id: 'c1', name: 'Dishes', minutes: 15 }, { id: 'c2', name: 'Trash', minutes: 5 }];
@@ -135,4 +135,19 @@ test('pastPoints shows the last weeks before the current one, with totals', () =
   assert.deepEqual(t.rows, [{ name: 'Ama', points: [2, 3, 4, 5], total: 14 }]);
   assert.equal(pastPoints(members, past, '2026-12-21', { memberId: 'm3' }), null);
   assert.equal(pastPoints(members, [], '2026-12-21'), null);
+});
+
+test('weekText lists the week by day, for everyone or one person', () => {
+  const people = [{ id: 'm1', name: 'Ama' }, { id: 'm2', name: 'Kofi' }];
+  const week = { weekStart: '2026-12-21', assignments: [
+    { id: 'a', choreId: 'c1', day: 2, memberId: 'm2', done: false },
+    { id: 'b', choreId: 'c1', day: 0, memberId: 'm1', done: true },
+    { id: 'c', choreId: 'c2', day: 0, memberId: null, done: false },
+    { id: 'd', choreId: 'gone', day: 1, memberId: 'm1', done: false },
+  ] };
+  assert.equal(weekText(people, chores, week, { weekLabel: 'December 21, 2026' }),
+    'Chores, week of December 21, 2026\n\nMon\n- Ama: Dishes (15 min) - done\n- Needs a helper: Trash (5 min)\n\nWed\n- Kofi: Dishes (15 min)');
+  assert.equal(weekText(people, chores, week, { memberId: 'm2' }), 'Chores for Kofi, week of 2026-12-21\n\nWed\n- Dishes (15 min)');
+  assert.equal(weekText(people, chores, { weekStart: '2026-12-21', assignments: [] }), '');
+  assert.equal(weekText(people, chores, null), '');
 });

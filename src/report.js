@@ -1,6 +1,6 @@
 // Weekly points report (CSV) so a family can settle allowances or rewards in a spreadsheet.
 // Built in the browser and downloaded directly: nothing leaves the device.
-import { rewardStats, chorePoints, badgesFor } from './planner.js';
+import { DAYS, rewardStats, chorePoints, badgesFor } from './planner.js';
 
 export const POINTS_COLUMNS = ['Week of', 'Person', 'Chores done', 'Chores assigned', 'Points earned', 'Points possible', 'Percent done', 'Current streak (days)', 'Best streak (days)'];
 
@@ -98,6 +98,29 @@ export function rewardChart(members, chores, plan, { memberId = '', rate = 0 } =
     sheets.push({ memberId: m.id, name: m.name, weekStart: plan.weekStart || '', days, chores: mine.length, possible, maxAllowance: r0 ? formatMoney(possible * r0) : '', badges });
   }
   return sheets;
+}
+
+/**
+ * The week as plain text for a family group chat, optionally for one person.
+ * Days without chores are left out. Returns '' when there is nothing to list.
+ */
+export function weekText(members, chores, plan, { memberId = '', weekLabel = '' } = {}) {
+  if (!plan || !Array.isArray(plan.assignments)) return '';
+  const choreMap = new Map(chores.map((c) => [c.id, c]));
+  const memberName = new Map(members.map((m) => [m.id, m.name]));
+  const lines = [];
+  DAYS.forEach((dayName, day) => {
+    const items = plan.assignments
+      .filter((a) => a.day === day && choreMap.has(a.choreId) && (!memberId || a.memberId === memberId))
+      .map((a) => ({ who: memberName.get(a.memberId) || 'Needs a helper', chore: choreMap.get(a.choreId), done: Boolean(a.done) }))
+      .sort((x, y) => x.who.localeCompare(y.who) || x.chore.name.localeCompare(y.chore.name));
+    if (!items.length) return;
+    lines.push('', dayName);
+    for (const x of items) lines.push(`- ${memberId ? '' : `${x.who}: `}${x.chore.name} (${x.chore.minutes} min)${x.done ? ' - done' : ''}`);
+  });
+  if (!lines.length) return '';
+  const who = memberId && memberName.has(memberId) ? ` for ${memberName.get(memberId)}` : '';
+  return [`Chores${who}, week of ${weekLabel || plan.weekStart || ''}`, ...lines].join('\n');
 }
 
 /**
