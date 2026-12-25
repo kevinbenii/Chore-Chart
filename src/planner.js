@@ -108,6 +108,49 @@ export function unassignedReason(members, instance) {
   return `Everyone eligible is already at their time limit on ${DAYS[instance.day]}.`;
 }
 
+/**
+ * Smallest household change that would staff more chores when the plan leaves some without a helper:
+ * a few more minutes a day for one person, or one extra day. Each candidate is checked by planning
+ * the week again, so a suggestion always works. Returns { memberId, minutesPerDay } or
+ * { memberId, day }, with openBefore and openAfter, or null when nothing is open or no single change helps.
+ */
+export function suggestFix(members, chores, { history = [], maxMinutes = 240, maxTries = 12 } = {}) {
+  const openIn = (plan) => plan.filter((a) => !a.memberId);
+  const plan = planWeek(members, chores, { history });
+  const open = openIn(plan);
+  if (!open.length) return null;
+  const choreById = new Map(chores.map((c) => [c.id, c]));
+  const candidates = new Map();
+  for (const a of open) {
+    const chore = choreById.get(a.choreId);
+    for (const m of members) {
+      if (m.age < chore.minAge) continue;
+      const busy = plan.reduce((sum, x) => sum + (x.memberId === m.id && x.day === a.day ? choreById.get(x.choreId).minutes : 0), 0);
+      const minutesPerDay = Math.ceil((busy + chore.minutes) / 5) * 5;
+      if (m.days[a.day]) {
+        if (minutesPerDay > m.minutesPerDay && minutesPerDay <= maxMinutes) {
+          candidates.set(`${m.id}|m${minutesPerDay}`, { change: { memberId: m.id, minutesPerDay }, cost: minutesPerDay - m.minutesPerDay });
+        }
+      } else if (chore.minutes <= m.minutesPerDay) {
+        // An extra day is a bigger ask than a few minutes, so it counts as a whole day of time.
+        candidates.set(`${m.id}|d${a.day}`, { change: { memberId: m.id, day: a.day }, cost: m.minutesPerDay });
+      }
+    }
+  }
+  let best = null;
+  const ranked = [...candidates].sort(([ka, a], [kb, b]) => a.cost - b.cost || byId(ka, kb)).slice(0, maxTries);
+  for (const [, { change }] of ranked) {
+    const changed = members.map((m) => {
+      if (m.id !== change.memberId) return m;
+      return change.minutesPerDay ? { ...m, minutesPerDay: change.minutesPerDay } : { ...m, days: m.days.map((d, i) => d || i === change.day) };
+    });
+    const openAfter = openIn(planWeek(changed, chores, { history })).length;
+    if (openAfter < (best ? best.openAfter : open.length)) best = { ...change, openBefore: open.length, openAfter };
+    if (best?.openAfter === 0) break;
+  }
+  return best;
+}
+
 class Ledger {
   constructor(members, history) {
     this.members = new Map(members.map((m) => [m.id, m]));

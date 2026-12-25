@@ -1,6 +1,6 @@
 // Household Chore Planner: UI layer.
 // All user text is rendered with textContent (never innerHTML).
-import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, badgesFor, swapOptions, applySwap, coverPlan, applyCover } from './planner.js';
+import { DAYS, planWeek, planMetrics, unassignedReason, isEligible, defaultDailyMinutes, assignmentsFor, rewardStats, badgesFor, swapOptions, applySwap, coverPlan, applyCover, suggestFix } from './planner.js';
 import { startersFor } from './catalog.js';
 import {
   STORAGE_KEY,
@@ -434,6 +434,22 @@ function renderCover(member, fromDay) {
   ]);
 }
 
+// One household change that would staff more chores. Planning again is slow for big households,
+// so the answer is kept until the household or last week's chores change.
+let fixCache = { key: '', fix: null };
+function renderFix() {
+  const signature = householdSignature(state);
+  if (state.plan.signature !== signature || state.plan.assignments.every((a) => a.memberId)) return null;
+  const key = `${signature}|${state.plan.weekStart}`;
+  if (fixCache.key !== key) fixCache = { key, fix: suggestFix(state.members, state.chores, { history: state.history, maxMinutes: LIMITS.minutesPerDay[1] }) };
+  const { fix } = fixCache;
+  const member = fix && state.members.find((m) => m.id === fix.memberId);
+  if (!member) return null;
+  const change = fix.minutesPerDay ? `gave ${member.name} ${fix.minutesPerDay} minutes a day (now ${member.minutesPerDay})` : `made ${member.name} available on ${DAYS[fix.day]}`;
+  const left = fix.openAfter === 0 ? 'every chore would have a helper' : `chores without a helper would drop from ${fix.openBefore} to ${fix.openAfter}`;
+  return el('p', { className: 'today-status', text: `Suggested fix: if you ${change} and planned again, ${left}.`, attrs: { id: 'suggestedFix' } });
+}
+
 // Points from the last four recorded weeks, so a month of effort adds up in one place.
 function renderPastWeeks() {
   const t = pastPoints(state.members, state.past, state.plan.weekStart, { memberId: focusMemberId });
@@ -522,6 +538,7 @@ function renderPlan() {
   ]);
 
   const coverBox = focus ? renderCover(focus, isThisWeek ? today : 0) : null;
+  const fixLine = focus ? null : renderFix();
   const todayLine = isThisWeek ? renderToday(today, focus) : null;
 
   const columns = DAYS.map((dayName, day) => {
@@ -601,7 +618,7 @@ function renderPlan() {
     ]);
   });
 
-  out.replaceChildren(header, todayLine || '', coverBox || '', renderSummary(metrics), el('div', { className: 'week-grid' }, columns), renderPastWeeks() || '');
+  out.replaceChildren(header, todayLine || '', fixLine || '', coverBox || '', renderSummary(metrics), el('div', { className: 'week-grid' }, columns), renderPastWeeks() || '');
 }
 
 /* ---------- printable reward chart ---------- */
