@@ -49,6 +49,19 @@ try {
   assert.match(await page.textContent('#todayStatus'), /^Today: (\d+ of \d+ done|all \d+ done|nothing planned)/, 'today strip');
   assert.equal(await page.locator('#planOutput h4[aria-current="date"]').count(), 1, 'today column marked');
 
+  step = 'edit a person';
+  const editor = page.locator('#memberList details[data-edit]').first();
+  await editor.locator('summary').click();
+  const minutesBox = editor.locator('input[type=number]').nth(1);
+  await minutesBox.fill('999');
+  await editor.locator('button[type=submit]').click();
+  assert.match(await page.textContent('#toast'), /Minutes per day must be/, 'bad minutes are refused');
+  await minutesBox.fill('70');
+  await editor.locator('button[type=submit]').click();
+  assert.match(await page.textContent('#memberList .child-meta'), /70 min\/day/, 'new minutes are saved');
+  await page.click('#planBtn');
+  assert.equal(await page.locator('#planOutput .member-card').count(), 5, 'planned again after the edit');
+
   step = 'week as text';
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copiedText = t; } } }));
   await page.click('#planOutput button:has-text("Copy week as text")');

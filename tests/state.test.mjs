@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeState, sanitizeMember, sanitizeChore, cleanText, migrateLegacy, parseImport, exportPayload,
+  sanitizeState, sanitizeMember, editMember, sanitizeChore, cleanText, migrateLegacy, parseImport, exportPayload,
   householdSignature, mondayOf, addDays, LIMITS, MAX_IMPORT_BYTES,
 } from '../src/state.js';
 import { planWeek } from '../src/planner.js';
@@ -115,4 +115,23 @@ test('past weeks: bad rows, unknown people and extra weeks are dropped', () => {
   const many = Array.from({ length: 20 }, (_, i) => ({ weekStart: addDays('2026-01-05', 7 * i), rows: [good] }));
   assert.equal(clean(many).length, LIMITS.pastWeeks);
   assert.equal(clean(many).at(-1).weekStart, many.at(-1).weekStart);
+});
+
+test('editMember changes age, minutes and days and keeps everything else', () => {
+  const m = sanitizeMember({ id: 'leo', name: 'Leo', age: 9, minutesPerDay: 25, avoid: ['dishes'] });
+  const days = [true, false, true, false, true, false, false];
+  const { member, error } = editMember(m, { age: '10', minutesPerDay: '30', days });
+  assert.equal(error, undefined);
+  assert.deepEqual(member, { ...m, age: 10, minutesPerDay: 30, days });
+  assert.equal(m.age, 9, 'the original is not changed');
+  assert.notEqual(householdSignature({ members: [m], chores: [] }), householdSignature({ members: [member], chores: [] }), 'the plan is marked out of date');
+});
+
+test('editMember refuses bad input instead of falling back to defaults', () => {
+  const m = sanitizeMember({ id: 'leo', name: 'Leo', age: 9 });
+  const ok = { age: '9', minutesPerDay: '25', days: m.days };
+  for (const bad of [{ age: '' }, { age: '9.5' }, { age: '1' }, { minutesPerDay: '' }, { minutesPerDay: '4' }, { minutesPerDay: '999' }, { days: new Array(7).fill(false) }, { days: null }, { days: [true] }]) {
+    const r = editMember(m, { ...ok, ...bad });
+    assert.ok(r.error && !r.member, JSON.stringify(bad));
+  }
 });

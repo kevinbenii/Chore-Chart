@@ -21,6 +21,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Points and streaks:** every chore earns points (one per 5 minutes) when it is ticked off, and each person sees their points and how many days in a row they finished everything, a simple motivator for kids. Four badges (First chore, Halfway, 3-day streak, Full week) show on member cards once earned and as goals on the printable reward chart. "Download points (CSV)" saves everyone's points, chores done and streaks for the week, ready for an allowance spreadsheet. Set an optional "Allowance per point" (kept only in this browser) and the file adds each person's allowance and a total.
 - **Points from past weeks:** when you plan a new week, each person's points for the week you are leaving are kept (up to 12 weeks, only in your browser), and a table under the plan adds up the last four.
 - **Suggested fix:** when some chores have no helper, the planner names one small change (a few more minutes a day, or one more day for someone) that would staff more of them. Each suggestion is checked by planning the week again.
+- **Edit a person:** change someone's age, minutes a day or available days in place, then plan again. Their preferences and past points are kept.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
 - **Per-person view:** pick a family member to see and print only their chores for the week.

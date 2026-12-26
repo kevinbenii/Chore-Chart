@@ -10,6 +10,7 @@ import {
   emptyState,
   sanitizeState,
   sanitizeMember,
+  editMember,
   sanitizeChore,
   migrateLegacy,
   parseImport,
@@ -300,6 +301,41 @@ function preferencePicker(member) {
 }
 let openPreference = null;
 
+/** Edit a person's age, minutes a day and available days without removing them (which would lose their chores and points). */
+function memberEditor(member) {
+  const field = (label, value, [min, max]) => {
+    const input = el('input', { attrs: { type: 'number', inputmode: 'numeric', min: String(min), max: String(max), step: '1' } });
+    input.value = String(value);
+    return { input, node: el('label', { className: 'edit-field' }, [el('span', { text: label }), input]) };
+  };
+  const age = field('Age', member.age, LIMITS.age);
+  const minutes = field('Minutes per day', member.minutesPerDay, LIMITS.minutesPerDay);
+  const boxes = DAYS.map((day, i) => {
+    const box = el('input', { attrs: { type: 'checkbox' } });
+    box.checked = member.days[i];
+    return { box, node: el('label', { className: 'day-option' }, [box, el('span', { text: day })]) };
+  });
+  const form = el('form', { className: 'edit-form', attrs: { novalidate: '', 'aria-label': `Edit ${member.name}` } }, [
+    el('div', { className: 'edit-fields' }, [age.node, minutes.node]),
+    el('fieldset', { className: 'day-picker' }, [el('legend', { text: 'Days available' }), el('div', { className: 'day-options' }, boxes.map((b) => b.node))]),
+    el('button', { className: 'btn btn-small', text: 'Save changes', attrs: { type: 'submit' } }),
+  ]);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = editMember(member, { age: age.input.value.trim(), minutesPerDay: minutes.input.value.trim(), days: boxes.map((b) => b.box.checked) });
+    if (result.error) return showToast(result.error, 'error');
+    state.members = state.members.map((m) => (m.id === member.id ? result.member : m));
+    openEditor = null;
+    commit(`${member.name} was updated.${state.plan ? ' Re-plan to apply.' : ''}`);
+    els.memberList.querySelector(`[data-edit="${member.id}"] summary`)?.focus();
+  });
+  const details = el('details', { className: 'pref-picker', attrs: { 'data-edit': member.id } }, [el('summary', { text: 'Edit age, time and days\u2026' }), form]);
+  if (openEditor === member.id) details.open = true;
+  details.addEventListener('toggle', () => { openEditor = details.open ? member.id : (openEditor === member.id ? null : openEditor); });
+  return details;
+}
+let openEditor = null;
+
 function renderMembers() {
   els.memberList.replaceChildren(
     ...state.members.map((m) => {
@@ -308,6 +344,7 @@ function renderMembers() {
         el('div', { className: 'entity-main' }, [
           el('strong', { text: m.name }),
           el('span', { className: 'child-meta', text: ` age ${m.age} \u00b7 ${m.minutesPerDay} min/day \u00b7 ${days}` }),
+          memberEditor(m),
           preferencePicker(m),
         ]),
         removeButton(`Remove ${m.name}`, () => {

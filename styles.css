@@ -1655,6 +1655,11 @@ body.shared-view .hero { display: none !important; }
 .pref-option { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; padding: 0.25rem 0.55rem; border: 1px solid var(--color-border); border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .pref-picker summary { color: var(--color-accent); }
 .pref-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--color-muted, #64748b); }
+.edit-form { display: grid; gap: 0.6rem; margin-top: 6px; justify-items: start; }
+.edit-form .day-picker { margin: 0; }
+.edit-fields { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.edit-field { display: grid; gap: 0.25rem; margin: 0; font-weight: 600; }
+.edit-field input { width: 8rem; }
 @media print { .pref-picker { display: none; } }
 
 /* Trade picker: a quieter second control under the owner picker. */

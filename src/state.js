@@ -65,6 +65,20 @@ export function sanitizeMember(raw) {
   return { id: cleanId(raw.id), name, age, minutesPerDay: minutes, days, avoid };
 }
 
+/**
+ * A person with a new age, minutes per day and available days; name, id and preferences are kept.
+ * Returns { member } or { error } with a message for the form, so a typo never changes the plan.
+ */
+export function editMember(member, { age, minutesPerDay, days }) {
+  const newAge = cleanInt(age === '' ? NaN : age, LIMITS.age);
+  if (newAge === null) return { error: `Age must be a whole number from ${LIMITS.age[0]} to ${LIMITS.age[1]}.` };
+  const minutes = cleanInt(minutesPerDay === '' ? NaN : minutesPerDay, LIMITS.minutesPerDay);
+  if (minutes === null) return { error: `Minutes per day must be a whole number from ${LIMITS.minutesPerDay[0]} to ${LIMITS.minutesPerDay[1]}.` };
+  if (!Array.isArray(days) || days.length !== 7 || !days.some((d) => d === true)) return { error: 'Pick at least one day this person is available.' };
+  const next = sanitizeMember({ ...member, age: newAge, minutesPerDay: minutes, days });
+  return next ? { member: next } : { error: 'That change could not be saved.' };
+}
+
 export function sanitizeChore(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const name = cleanText(raw.name);
