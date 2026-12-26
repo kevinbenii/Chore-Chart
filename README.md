@@ -71,7 +71,7 @@ npm run check        # static checks on the site
 npm run smoke        # browser smoke test (needs: npm i --no-save playwright && npx playwright install chromium)
 ```
 
-Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, per-person view with trades, a trade request accepted and then refused on replay, next week) and fails on any console error or blocked request.
+Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, edit a person and plan again, per-person view with trades, a trade request accepted and then refused on replay, next week) and fails on any console error or blocked request.
 
 ## Project structure
 
