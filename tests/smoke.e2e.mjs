@@ -62,6 +62,20 @@ try {
   await page.click('#planBtn');
   assert.equal(await page.locator('#planOutput .member-card').count(), 5, 'planned again after the edit');
 
+  step = 'edit a chore';
+  const choreEdit = page.locator('#choreList details[data-edit-chore]').first();
+  await choreEdit.locator('summary').click();
+  const lengthBox = choreEdit.locator('input[type=number]').first();
+  await lengthBox.fill('0');
+  await choreEdit.locator('button[type=submit]').click();
+  assert.match(await page.textContent('#toast'), /Minutes must be/, 'bad length is refused');
+  await lengthBox.fill('12');
+  await choreEdit.locator('button[type=submit]').click();
+  assert.match(await page.textContent('#choreList .child-meta'), /12 min/, 'new length is saved');
+  assert.match(await page.textContent('#planOutput .plan-warning'), /changed since this plan/, 'plan is marked out of date');
+  await page.click('#planBtn');
+  assert.equal(await page.locator('#planOutput .plan-warning', { hasText: 'changed since' }).count(), 0, 'planned again after the chore edit');
+
   step = 'week as text';
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copiedText = t; } } }));
   await page.click('#planOutput button:has-text("Copy week as text")');

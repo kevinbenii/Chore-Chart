@@ -89,6 +89,26 @@ export function sanitizeChore(raw) {
   return { id: cleanId(raw.id), name, minutes, timesPerWeek, minAge };
 }
 
+/**
+ * A chore with a new length, times per week and minimum age; name and id are kept, so preferences still match.
+ * Returns { chore } or { error } with a message for the form.
+ */
+export function editChore(chore, { minutes, timesPerWeek, minAge }) {
+  const next = { ...chore };
+  const fields = [
+    ['minutes', minutes, LIMITS.choreMinutes, 'Minutes'],
+    ['timesPerWeek', timesPerWeek, LIMITS.timesPerWeek, 'Times per week'],
+    ['minAge', minAge, LIMITS.minAge, 'Minimum age'],
+  ];
+  for (const [key, value, range, label] of fields) {
+    const n = cleanInt(value === '' ? NaN : value, range);
+    if (n === null) return { error: `${label} must be a whole number from ${range[0]} to ${range[1]}.` };
+    next[key] = n;
+  }
+  const clean = sanitizeChore(next);
+  return clean ? { chore: clean } : { error: 'That change could not be saved.' };
+}
+
 function uniqueById(items) {
   const seen = new Set();
   return items.filter((item) => {

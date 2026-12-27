@@ -10,6 +10,7 @@ import {
   emptyState,
   sanitizeState,
   sanitizeMember,
+  editChore,
   editMember,
   sanitizeChore,
   migrateLegacy,
@@ -301,15 +302,16 @@ function preferencePicker(member) {
 }
 let openPreference = null;
 
+function numberField(label, value, [min, max]) {
+  const input = el('input', { attrs: { type: 'number', inputmode: 'numeric', min: String(min), max: String(max), step: '1' } });
+  input.value = String(value);
+  return { input, node: el('label', { className: 'edit-field' }, [el('span', { text: label }), input]) }
+}
+
 /** Edit a person's age, minutes a day and available days without removing them (which would lose their chores and points). */
 function memberEditor(member) {
-  const field = (label, value, [min, max]) => {
-    const input = el('input', { attrs: { type: 'number', inputmode: 'numeric', min: String(min), max: String(max), step: '1' } });
-    input.value = String(value);
-    return { input, node: el('label', { className: 'edit-field' }, [el('span', { text: label }), input]) };
-  };
-  const age = field('Age', member.age, LIMITS.age);
-  const minutes = field('Minutes per day', member.minutesPerDay, LIMITS.minutesPerDay);
+  const age = numberField('Age', member.age, LIMITS.age);
+  const minutes = numberField('Minutes per day', member.minutesPerDay, LIMITS.minutesPerDay);
   const boxes = DAYS.map((day, i) => {
     const box = el('input', { attrs: { type: 'checkbox' } });
     box.checked = member.days[i];
@@ -356,11 +358,37 @@ function renderMembers() {
   );
 }
 
+/** Edit a chore's length, times per week and minimum age in place; preferences for it are kept. */
+function choreEditor(chore) {
+  const minutes = numberField('Minutes', chore.minutes, LIMITS.choreMinutes);
+  const times = numberField('Times per week', chore.timesPerWeek, LIMITS.timesPerWeek);
+  const minAge = numberField('Minimum age', chore.minAge, LIMITS.minAge);
+  const form = el('form', { className: 'edit-form', attrs: { novalidate: '', 'aria-label': `Edit ${chore.name}` } }, [
+    el('div', { className: 'edit-fields' }, [minutes.node, times.node, minAge.node]),
+    el('button', { className: 'btn btn-small', text: 'Save changes', attrs: { type: 'submit' } }),
+  ]);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = editChore(chore, { minutes: minutes.input.value.trim(), timesPerWeek: times.input.value.trim(), minAge: minAge.input.value.trim() });
+    if (result.error) return showToast(result.error, 'error');
+    state.chores = state.chores.map((c) => (c.id === chore.id ? result.chore : c));
+    openChoreEditor = null;
+    commit(`${chore.name} was updated.${state.plan ? ' Re-plan to apply.' : ''}`);
+    els.choreList.querySelector(`[data-edit-chore="${chore.id}"] summary`)?.focus();
+  });
+  const details = el('details', { className: 'pref-picker', attrs: { 'data-edit-chore': chore.id } }, [
+    el('summary', { text: 'Edit\u2026', attrs: { 'aria-label': `Edit ${chore.name}` } }), form]);
+  if (openChoreEditor === chore.id) details.open = true;
+  details.addEventListener('toggle', () => { openChoreEditor = details.open ? chore.id : (openChoreEditor === chore.id ? null : openChoreEditor); });
+  return details;
+}
+let openChoreEditor = null;
+
 function renderChores() {
   els.choreList.replaceChildren(
     ...state.chores.map((c) =>
       el('li', { className: 'entity-item' }, [
-        el('div', {}, [el('strong', { text: c.name }), el('span', { className: 'child-meta', text: ` ${c.minutes} min · ${c.timesPerWeek}×/week · age ${c.minAge}+` })]),
+        el('div', { className: 'entity-main' }, [el('strong', { text: c.name }), el('span', { className: 'child-meta', text: ` ${c.minutes} min · ${c.timesPerWeek}×/week · age ${c.minAge}+` }), choreEditor(c)]),
         removeButton(`Remove ${c.name}`, () => {
           state.chores = state.chores.filter((x) => x.id !== c.id);
           for (const m of state.members) m.avoid = (m.avoid || []).filter((id) => id !== c.id);

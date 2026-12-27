@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeState, sanitizeMember, editMember, sanitizeChore, cleanText, migrateLegacy, parseImport, exportPayload,
+  sanitizeState, sanitizeMember, editMember, sanitizeChore, editChore, cleanText, migrateLegacy, parseImport, exportPayload,
   householdSignature, mondayOf, addDays, LIMITS, MAX_IMPORT_BYTES,
 } from '../src/state.js';
 import { planWeek } from '../src/planner.js';
@@ -133,5 +133,24 @@ test('editMember refuses bad input instead of falling back to defaults', () => {
   for (const bad of [{ age: '' }, { age: '9.5' }, { age: '1' }, { minutesPerDay: '' }, { minutesPerDay: '4' }, { minutesPerDay: '999' }, { days: new Array(7).fill(false) }, { days: null }, { days: [true] }]) {
     const r = editMember(m, { ...ok, ...bad });
     assert.ok(r.error && !r.member, JSON.stringify(bad));
+  }
+});
+
+test('editChore changes the numbers and keeps the name and id', () => {
+  const c = sanitizeChore({ id: 'dishes', name: 'Dishes', minutes: 15, timesPerWeek: 7, minAge: 8 });
+  const { chore, error } = editChore(c, { minutes: '20', timesPerWeek: '5', minAge: '10' });
+  assert.equal(error, undefined);
+  assert.deepEqual(chore, { id: 'dishes', name: 'Dishes', minutes: 20, timesPerWeek: 5, minAge: 10 });
+  assert.equal(c.minutes, 15, 'the original is not changed');
+  assert.notEqual(householdSignature({ members: [], chores: [c] }), householdSignature({ members: [], chores: [chore] }), 'the plan is marked out of date');
+});
+
+test('editChore refuses bad input and names the field', () => {
+  const c = sanitizeChore({ id: 'dishes', name: 'Dishes', minutes: 15, timesPerWeek: 7, minAge: 8 });
+  const ok = { minutes: '15', timesPerWeek: '7', minAge: '8' };
+  for (const [bad, label] of [[{ minutes: '' }, /^Minutes/], [{ minutes: '181' }, /^Minutes/], [{ minutes: '1.5' }, /^Minutes/], [{ timesPerWeek: '0' }, /^Times/], [{ timesPerWeek: '8' }, /^Times/], [{ minAge: 'x' }, /^Minimum age/], [{ minAge: '19' }, /^Minimum age/]]) {
+    const r = editChore(c, { ...ok, ...bad });
+    assert.match(r.error, label);
+    assert.equal(r.chore, undefined);
   }
 });
