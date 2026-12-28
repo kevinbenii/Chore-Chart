@@ -154,3 +154,15 @@ test('editChore refuses bad input and names the field', () => {
     assert.equal(r.chore, undefined);
   }
 });
+
+test('renaming keeps the id, preferences and the current plan', () => {
+  const m = sanitizeMember({ id: 'leo', name: 'Leo', age: 9, minutesPerDay: 25, avoid: ['dishes'] });
+  const c = sanitizeChore({ id: 'dishes', name: 'Dishs', minutes: 15, timesPerWeek: 7, minAge: 8 });
+  const { member } = editMember(m, { ...m, name: '  Leon\u0000 ' });
+  const { chore } = editChore(c, { ...c, name: 'Dishes' });
+  assert.deepEqual(member, { ...m, name: 'Leon' });
+  assert.deepEqual(chore, { ...c, name: 'Dishes' });
+  assert.equal(householdSignature({ members: [m], chores: [c] }), householdSignature({ members: [member], chores: [chore] }), 'the plan stays up to date');
+  assert.match(editMember(m, { ...m, name: '  ' }).error, /name/);
+  assert.match(editChore(c, { ...c, name: '' }).error, /name/);
+});

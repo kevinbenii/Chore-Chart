@@ -76,6 +76,14 @@ try {
   await page.click('#planBtn');
   assert.equal(await page.locator('#planOutput .plan-warning', { hasText: 'changed since' }).count(), 0, 'planned again after the chore edit');
 
+  step = 'rename a chore';
+  await choreEdit.locator('summary').click();
+  await choreEdit.locator('input[type=text]').fill('Renamed <b>chore</b>');
+  await choreEdit.locator('button[type=submit]').click();
+  assert.equal(await page.textContent('#choreList strong'), 'Renamed <b>chore</b>', 'new name is shown as plain text');
+  assert.ok(await page.locator('#planOutput', { hasText: 'Renamed <b>chore</b>' }).count(), 'the plan uses the new name');
+  assert.equal(await page.locator('#planOutput .plan-warning', { hasText: 'changed since' }).count(), 0, 'a rename keeps the plan current');
+
   step = 'week as text';
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copiedText = t; } } }));
   await page.click('#planOutput button:has-text("Copy week as text")');

@@ -65,17 +65,22 @@ export function sanitizeMember(raw) {
   return { id: cleanId(raw.id), name, age, minutesPerDay: minutes, days, avoid };
 }
 
+/** A cleaned new name, or the current one when none was given. Empty string means the new name is not usable. */
+const newName = (item, name) => (name === undefined ? item.name : cleanText(name));
+
 /**
- * A person with a new age, minutes per day and available days; name, id and preferences are kept.
+ * A person with a new name, age, minutes per day and available days; id, preferences and past points are kept.
  * Returns { member } or { error } with a message for the form, so a typo never changes the plan.
  */
-export function editMember(member, { age, minutesPerDay, days }) {
+export function editMember(member, { name, age, minutesPerDay, days }) {
+  const nextName = newName(member, name);
+  if (!nextName) return { error: 'Enter a name.' };
   const newAge = cleanInt(age === '' ? NaN : age, LIMITS.age);
   if (newAge === null) return { error: `Age must be a whole number from ${LIMITS.age[0]} to ${LIMITS.age[1]}.` };
   const minutes = cleanInt(minutesPerDay === '' ? NaN : minutesPerDay, LIMITS.minutesPerDay);
   if (minutes === null) return { error: `Minutes per day must be a whole number from ${LIMITS.minutesPerDay[0]} to ${LIMITS.minutesPerDay[1]}.` };
   if (!Array.isArray(days) || days.length !== 7 || !days.some((d) => d === true)) return { error: 'Pick at least one day this person is available.' };
-  const next = sanitizeMember({ ...member, age: newAge, minutesPerDay: minutes, days });
+  const next = sanitizeMember({ ...member, name: nextName, age: newAge, minutesPerDay: minutes, days });
   return next ? { member: next } : { error: 'That change could not be saved.' };
 }
 
@@ -90,11 +95,12 @@ export function sanitizeChore(raw) {
 }
 
 /**
- * A chore with a new length, times per week and minimum age; name and id are kept, so preferences still match.
+ * A chore with a new name, length, times per week and minimum age; the id is kept, so preferences still match.
  * Returns { chore } or { error } with a message for the form.
  */
-export function editChore(chore, { minutes, timesPerWeek, minAge }) {
-  const next = { ...chore };
+export function editChore(chore, { name, minutes, timesPerWeek, minAge }) {
+  const next = { ...chore, name: newName(chore, name) };
+  if (!next.name) return { error: 'Enter a chore name.' };
   const fields = [
     ['minutes', minutes, LIMITS.choreMinutes, 'Minutes'],
     ['timesPerWeek', timesPerWeek, LIMITS.timesPerWeek, 'Times per week'],

@@ -308,8 +308,20 @@ function numberField(label, value, [min, max]) {
   return { input, node: el('label', { className: 'edit-field' }, [el('span', { text: label }), input]) }
 }
 
-/** Edit a person's age, minutes a day and available days without removing them (which would lose their chores and points). */
+function nameField(value) {
+  const input = el('input', { attrs: { type: 'text', maxlength: String(LIMITS.nameLength), autocomplete: 'off' } });
+  input.value = value;
+  return { input, node: el('label', { className: 'edit-field' }, [el('span', { text: 'Name' }), input]) };
+}
+
+/** Toast after an edit. A new name shows up right away; anything else needs the week planned again. */
+function editedMessage(name, before) {
+  return `${name} was updated.${state.plan && householdSignature(state) !== before ? ' Re-plan to apply.' : ''}`;
+}
+
+/** Edit a person's name, age, minutes a day and available days without removing them (which would lose their chores and points). */
 function memberEditor(member) {
+  const name = nameField(member.name);
   const age = numberField('Age', member.age, LIMITS.age);
   const minutes = numberField('Minutes per day', member.minutesPerDay, LIMITS.minutesPerDay);
   const boxes = DAYS.map((day, i) => {
@@ -318,20 +330,21 @@ function memberEditor(member) {
     return { box, node: el('label', { className: 'day-option' }, [box, el('span', { text: day })]) };
   });
   const form = el('form', { className: 'edit-form', attrs: { novalidate: '', 'aria-label': `Edit ${member.name}` } }, [
-    el('div', { className: 'edit-fields' }, [age.node, minutes.node]),
+    el('div', { className: 'edit-fields' }, [name.node, age.node, minutes.node]),
     el('fieldset', { className: 'day-picker' }, [el('legend', { text: 'Days available' }), el('div', { className: 'day-options' }, boxes.map((b) => b.node))]),
     el('button', { className: 'btn btn-small', text: 'Save changes', attrs: { type: 'submit' } }),
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = editMember(member, { age: age.input.value.trim(), minutesPerDay: minutes.input.value.trim(), days: boxes.map((b) => b.box.checked) });
+    const result = editMember(member, { name: name.input.value, age: age.input.value.trim(), minutesPerDay: minutes.input.value.trim(), days: boxes.map((b) => b.box.checked) });
     if (result.error) return showToast(result.error, 'error');
+    const before = householdSignature(state);
     state.members = state.members.map((m) => (m.id === member.id ? result.member : m));
     openEditor = null;
-    commit(`${member.name} was updated.${state.plan ? ' Re-plan to apply.' : ''}`);
+    commit(editedMessage(result.member.name, before));
     els.memberList.querySelector(`[data-edit="${member.id}"] summary`)?.focus();
   });
-  const details = el('details', { className: 'pref-picker', attrs: { 'data-edit': member.id } }, [el('summary', { text: 'Edit age, time and days\u2026' }), form]);
+  const details = el('details', { className: 'pref-picker', attrs: { 'data-edit': member.id } }, [el('summary', { text: 'Edit name, age, time and days\u2026' }), form]);
   if (openEditor === member.id) details.open = true;
   details.addEventListener('toggle', () => { openEditor = details.open ? member.id : (openEditor === member.id ? null : openEditor); });
   return details;
@@ -358,22 +371,24 @@ function renderMembers() {
   );
 }
 
-/** Edit a chore's length, times per week and minimum age in place; preferences for it are kept. */
+/** Edit a chore's name, length, times per week and minimum age in place; preferences for it are kept. */
 function choreEditor(chore) {
+  const name = nameField(chore.name);
   const minutes = numberField('Minutes', chore.minutes, LIMITS.choreMinutes);
   const times = numberField('Times per week', chore.timesPerWeek, LIMITS.timesPerWeek);
   const minAge = numberField('Minimum age', chore.minAge, LIMITS.minAge);
   const form = el('form', { className: 'edit-form', attrs: { novalidate: '', 'aria-label': `Edit ${chore.name}` } }, [
-    el('div', { className: 'edit-fields' }, [minutes.node, times.node, minAge.node]),
+    el('div', { className: 'edit-fields' }, [name.node, minutes.node, times.node, minAge.node]),
     el('button', { className: 'btn btn-small', text: 'Save changes', attrs: { type: 'submit' } }),
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = editChore(chore, { minutes: minutes.input.value.trim(), timesPerWeek: times.input.value.trim(), minAge: minAge.input.value.trim() });
+    const result = editChore(chore, { name: name.input.value, minutes: minutes.input.value.trim(), timesPerWeek: times.input.value.trim(), minAge: minAge.input.value.trim() });
     if (result.error) return showToast(result.error, 'error');
+    const before = householdSignature(state);
     state.chores = state.chores.map((c) => (c.id === chore.id ? result.chore : c));
     openChoreEditor = null;
-    commit(`${chore.name} was updated.${state.plan ? ' Re-plan to apply.' : ''}`);
+    commit(editedMessage(result.chore.name, before));
     els.choreList.querySelector(`[data-edit-chore="${chore.id}"] summary`)?.focus();
   });
   const details = el('details', { className: 'pref-picker', attrs: { 'data-edit-chore': chore.id } }, [
