@@ -786,6 +786,27 @@ input:focus-visible {
   transform: translateY(0);
 }
 
+.toast.is-visible:has(.toast-action) {
+  pointer-events: auto;
+}
+
+.toast-action {
+  margin-left: 0.75rem;
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-small);
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.toast-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .toast.is-error {
   border-color: rgba(220, 38, 38, 0.4);
   background: #fdecec;

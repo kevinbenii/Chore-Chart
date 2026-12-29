@@ -12,6 +12,8 @@ import {
   sanitizeMember,
   editChore,
   editMember,
+  withoutChore,
+  withoutMember,
   sanitizeChore,
   migrateLegacy,
   parseImport,
@@ -97,13 +99,39 @@ function commit(message, type = 'success') {
 }
 
 /* ---------- toast ---------- */
-function showToast(message, type = 'info') {
+function hideToast() {
+  if (els.toast.matches(':hover') || els.toast.contains(document.activeElement)) {
+    toastTimer = window.setTimeout(hideToast, 2000); // still being used
+    return;
+  }
+  els.toast.className = 'toast';
+  els.toast.querySelector('button')?.remove();
+}
+
+function showToast(message, type = 'info', action = null) {
   window.clearTimeout(toastTimer);
   els.toast.textContent = message;
+  if (action) els.toast.append(action);
   els.toast.className = `toast is-visible${type === 'info' ? '' : ` is-${type}`}`;
-  toastTimer = window.setTimeout(() => {
-    els.toast.className = 'toast';
-  }, 3200);
+  toastTimer = window.setTimeout(hideToast, action ? 10000 : 3200);
+}
+
+/** Remove a person or chore, with an Undo button that puts the plan, preferences and points back too. */
+function removeWithUndo(next, name, event, list) {
+  const before = state;
+  state = next;
+  commit();
+  const after = JSON.stringify(state);
+  const undo = el('button', { className: 'toast-action', text: 'Undo', attrs: { type: 'button', 'aria-label': `Undo removing ${name}` } });
+  undo.addEventListener('click', () => {
+    undo.remove();
+    if (JSON.stringify(state) !== after) return showToast(`${name} can't be put back because the plan has changed since.`, 'error');
+    state = before;
+    commit(`${name} is back.`);
+    [...list.querySelectorAll('.remove-chart-button')].find((b) => b.getAttribute('aria-label') === `Remove ${name}`)?.focus();
+  });
+  showToast(`${name} was removed.`, 'success', undo);
+  if (event.detail === 0) undo.focus(); // removed with the keyboard: the button that had focus is gone
 }
 
 /* ---------- forms ---------- */
@@ -362,10 +390,7 @@ function renderMembers() {
           memberEditor(m),
           preferencePicker(m),
         ]),
-        removeButton(`Remove ${m.name}`, () => {
-          state.members = state.members.filter((x) => x.id !== m.id);
-          commit(`${m.name} was removed.`);
-        }),
+        removeButton(`Remove ${m.name}`, (event) => removeWithUndo(withoutMember(state, m.id), m.name, event, els.memberList)),
       ]);
     }),
   );
@@ -404,11 +429,7 @@ function renderChores() {
     ...state.chores.map((c) =>
       el('li', { className: 'entity-item' }, [
         el('div', { className: 'entity-main' }, [el('strong', { text: c.name }), el('span', { className: 'child-meta', text: ` ${c.minutes} min · ${c.timesPerWeek}×/week · age ${c.minAge}+` }), choreEditor(c)]),
-        removeButton(`Remove ${c.name}`, () => {
-          state.chores = state.chores.filter((x) => x.id !== c.id);
-          for (const m of state.members) m.avoid = (m.avoid || []).filter((id) => id !== c.id);
-          commit(`${c.name} was removed.`);
-        }),
+        removeButton(`Remove ${c.name}`, (event) => removeWithUndo(withoutChore(state, c.id), c.name, event, els.choreList)),
       ]),
     ),
   );

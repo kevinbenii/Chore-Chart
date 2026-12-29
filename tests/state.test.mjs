@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizeState, sanitizeMember, editMember, sanitizeChore, editChore, cleanText, migrateLegacy, parseImport, exportPayload,
+  sanitizeState, sanitizeMember, editMember, withoutMember, withoutChore, sanitizeChore, editChore, cleanText, migrateLegacy, parseImport, exportPayload,
   householdSignature, mondayOf, addDays, LIMITS, MAX_IMPORT_BYTES,
 } from '../src/state.js';
 import { planWeek } from '../src/planner.js';
@@ -165,4 +165,27 @@ test('renaming keeps the id, preferences and the current plan', () => {
   assert.equal(householdSignature({ members: [m], chores: [c] }), householdSignature({ members: [member], chores: [chore] }), 'the plan stays up to date');
   assert.match(editMember(m, { ...m, name: '  ' }).error, /name/);
   assert.match(editChore(c, { ...c, name: '' }).error, /name/);
+});
+
+test('removing a person or chore leaves the earlier state intact, so it can be put back', () => {
+  const before = sanitizeState({
+    members: [{ id: 'a', name: 'Ama', age: 30, avoid: ['dish'] }, { id: 'b', name: 'Ben', age: 12 }],
+    chores: [{ id: 'dish', name: 'Dishes', minutes: 10, timesPerWeek: 2, minAge: 8 }, { id: 'bins', name: 'Bins', minutes: 5, timesPerWeek: 1, minAge: 8 }],
+    plan: { weekStart: '2026-12-28', assignments: [{ choreId: 'dish', day: 1, memberId: 'a', done: true }, { choreId: 'bins', day: 2, memberId: 'b' }] },
+    past: [{ weekStart: '2026-12-21', rows: [{ memberId: 'a', points: 2, possible: 4 }] }],
+  });
+  const copy = JSON.stringify(before);
+
+  const noAma = sanitizeState(withoutMember(before, 'a'));
+  assert.deepEqual(noAma.members.map((m) => m.name), ['Ben']);
+  assert.equal(noAma.plan.assignments[0].memberId, null);
+  assert.equal(noAma.past.length, 0);
+  noAma.plan.assignments[0].done = false; // later edits must not reach the earlier state
+
+  const noDishes = sanitizeState(withoutChore(before, 'dish'));
+  assert.deepEqual(noDishes.chores.map((c) => c.name), ['Bins']);
+  assert.deepEqual(noDishes.members[0].avoid, []);
+  assert.equal(noDishes.plan.assignments.length, 1);
+
+  assert.equal(JSON.stringify(before), copy);
 });

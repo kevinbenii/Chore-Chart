@@ -115,6 +115,20 @@ export function editChore(chore, { name, minutes, timesPerWeek, minAge }) {
   return clean ? { chore: clean } : { error: 'That change could not be saved.' };
 }
 
+/** The household without this person. The state passed in is not changed, so it can be put back. */
+export function withoutMember(state, id) {
+  return { ...state, members: state.members.filter((m) => m.id !== id) };
+}
+
+/** The household without this chore, or anyone's preference about it. The state passed in is not changed. */
+export function withoutChore(state, id) {
+  return {
+    ...state,
+    chores: state.chores.filter((c) => c.id !== id),
+    members: state.members.map((m) => ({ ...m, avoid: (m.avoid || []).filter((x) => x !== id) })),
+  };
+}
+
 function uniqueById(items) {
   const seen = new Set();
   return items.filter((item) => {

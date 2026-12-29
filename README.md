@@ -23,6 +23,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Suggested fix:** when some chores have no helper, the planner names one small change (a few more minutes a day, or one more day for someone) that would staff more of them. Each suggestion is checked by planning the week again.
 - **Edit a person:** change someone's name, age, minutes a day or available days in place, then plan again (a new name shows up right away). Their preferences and past points are kept.
 - **Edit a chore:** change its name, minutes, times a week or minimum age the same way, without adding it again.
+- **Undo a removal:** after removing a person or chore, Undo puts it back along with its place in the plan, preferences and past points.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
 - **Per-person view:** pick a family member to see and print only their chores for the week.
@@ -72,7 +73,7 @@ npm run check        # static checks on the site
 npm run smoke        # browser smoke test (needs: npm i --no-save playwright && npx playwright install chromium)
 ```
 
-Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, edit a person and a chore and plan again, per-person view with trades, a trade request accepted and then refused on replay, next week) and fails on any console error or blocked request.
+Node.js 20 or newer. There are no npm dependencies. CI also runs a headless Chromium smoke test (load the page, plan the sample family, edit a person and a chore and plan again, undo a removal, per-person view with trades, a trade request accepted and then refused on replay, next week) and fails on any console error or blocked request.
 
 ## Project structure
 

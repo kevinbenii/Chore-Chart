@@ -62,6 +62,17 @@ try {
   await page.click('#planBtn');
   assert.equal(await page.locator('#planOutput .member-card').count(), 5, 'planned again after the edit');
 
+  step = 'undo a removal';
+  const saved = () => page.evaluate(() => localStorage.getItem('intelligentChorePlanner.v2'));
+  for (const list of ['#memberList', '#choreList']) {
+    const before = await saved();
+    await page.locator(`${list} .remove-chart-button`).first().click();
+    assert.notEqual(await saved(), before, 'removed');
+    await page.click('#toast .toast-action');
+    assert.equal(await saved(), before, 'undo puts everything back');
+    assert.match(await page.textContent('#toast'), /is back/);
+  }
+
   step = 'edit a chore';
   const choreEdit = page.locator('#choreList details[data-edit-chore]').first();
   await choreEdit.locator('summary').click();
