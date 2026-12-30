@@ -42,6 +42,7 @@ function spreadDays(times, offset) {
  * Turn each chore into dated instances, spread evenly across the week.
  * Each chore keeps an even rhythm (e.g. 3x/week = every 2-3 days); the starting
  * day is chosen so that work lands on the days the household has the most time.
+ * A chore with set days (e.g. trash on Tuesday) always lands on exactly those days.
  * Without members, a stable per-chore offset is used.
  */
 export function expandChores(chores, members = null) {
@@ -51,14 +52,17 @@ export function expandChores(chores, members = null) {
   }
   const useCapacity = dayCapacity.some((c) => c > 0);
   const dayLoad = new Array(7).fill(0);
+  const isSet = (c) => Array.isArray(c.days) && c.days.length > 0;
+  // Chores with set days go first, so the flexible ones are spread around them.
   const order = [...chores].sort(
-    (a, b) => b.timesPerWeek * b.minutes - a.timesPerWeek * a.minutes || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    (a, b) => isSet(b) - isSet(a) || b.timesPerWeek * b.minutes - a.timesPerWeek * a.minutes || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
   const instances = [];
   for (const chore of order) {
+    const fixed = isSet(chore);
     const times = Math.min(7, Math.max(1, Math.round(chore.timesPerWeek)));
     let offset = stableHash(chore.id) % 7;
-    if (useCapacity && times < 7) {
+    if (!fixed && useCapacity && times < 7) {
       let best = Infinity;
       for (let k = 0; k < 7; k += 1) {
         const candidate = (stableHash(chore.id) + k) % 7;
@@ -72,7 +76,7 @@ export function expandChores(chores, members = null) {
         }
       }
     }
-    for (const day of spreadDays(times, offset)) {
+    for (const day of fixed ? chore.days : spreadDays(times, offset)) {
       dayLoad[day] += chore.minutes;
       instances.push({
         id: `${chore.id}@${day}`,

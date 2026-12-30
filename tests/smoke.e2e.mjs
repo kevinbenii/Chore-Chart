@@ -87,6 +87,19 @@ try {
   await page.click('#planBtn');
   assert.equal(await page.locator('#planOutput .plan-warning', { hasText: 'changed since' }).count(), 0, 'planned again after the chore edit');
 
+  step = 'set days for a chore';
+  await choreEdit.locator('summary').click();
+  for (const day of ['Tue', 'Fri']) await choreEdit.locator('.day-option', { hasText: day }).locator('input').check();
+  assert.equal(await choreEdit.locator('input[type=number]').nth(1).inputValue(), '2', 'times a week follows the ticked days');
+  await choreEdit.locator('button[type=submit]').click();
+  assert.match(await page.textContent('#choreList .child-meta'), /Tue, Fri/, 'set days are shown');
+  await page.click('#planBtn');
+  const plannedDays = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('intelligentChorePlanner.v2'));
+    return s.plan.assignments.filter((a) => a.choreId === s.chores[0].id).map((a) => a.day);
+  });
+  assert.deepEqual(plannedDays, [1, 4], 'planned on exactly those days');
+
   step = 'rename a chore';
   await choreEdit.locator('summary').click();
   await choreEdit.locator('input[type=text]').fill('Renamed <b>chore</b>');

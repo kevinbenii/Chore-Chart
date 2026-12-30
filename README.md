@@ -23,6 +23,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Suggested fix:** when some chores have no helper, the planner names one small change (a few more minutes a day, or one more day for someone) that would staff more of them. Each suggestion is checked by planning the week again.
 - **Edit a person:** change someone's name, age, minutes a day or available days in place, then plan again (a new name shows up right away). Their preferences and past points are kept.
 - **Edit a chore:** change its name, minutes, times a week or minimum age the same way, without adding it again.
+- **Set days for a chore:** tick the days a chore has to happen (trash on Tuesday and Friday, say) and the planner uses exactly those days, then fits the flexible chores around them.
 - **Undo a removal:** after removing a person or chore, Undo puts it back along with its place in the plan, preferences and past points.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.
@@ -38,7 +39,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 
 ## How the algorithm works
 
-1. **Spread each chore over the week** at an even rhythm (3x a week becomes every two or three days), starting on the day that puts work where the household has the most free time.
+1. **Spread each chore over the week** at an even rhythm (3x a week becomes every two or three days), starting on the day that puts work where the household has the most free time. A chore with set days keeps them.
 2. **Greedy pass**: staff the hardest-to-staff chores first (fewest eligible people, then longest), giving each to the eligible person whose load rises least.
 3. **Local search**: try moving each chore to someone else, and swapping chores between two people on the same day, while that lowers the objective.
 4. **Objective**: the sum of each person's squared share of their free time used (so load is spread evenly), plus small penalties for repeating the same chore within a week and for repeating last week's chores.

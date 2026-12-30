@@ -222,3 +222,22 @@ test('a toddler is never handed a chore they are too young for by a swap', async
   }
   assert.ok(young.length >= 0);
 });
+
+test('set days: a chore lands on exactly those days and the rest fit around it', () => {
+  const members = [{ id: 'a', name: 'A', age: 40, minutesPerDay: 40, days: new Array(7).fill(true) }];
+  const chores = [
+    { id: 'trash', name: 'Trash', minutes: 30, timesPerWeek: 2, minAge: 8, days: [1, 4] },
+    { id: 'floor', name: 'Floor', minutes: 30, timesPerWeek: 1, minAge: 8 },
+  ];
+  const plan = planWeek(members, chores);
+  assert.deepEqual(plan.filter((a) => a.choreId === 'trash').map((a) => a.day), [1, 4]);
+  assert.ok(![1, 4].includes(plan.find((a) => a.choreId === 'floor').day));
+  assert.ok(plan.every((a) => a.memberId === 'a'));
+  assert.deepEqual(validatePlan(members, chores, plan), []);
+});
+
+test('set days: a day nobody is home stays open instead of moving', () => {
+  const members = [{ id: 'a', name: 'A', age: 40, minutesPerDay: 40, days: [true, false, true, true, true, true, true] }];
+  const plan = planWeek(members, [{ id: 't', name: 'T', minutes: 10, timesPerWeek: 1, minAge: 8, days: [1] }]);
+  assert.deepEqual(plan.map((a) => [a.day, a.memberId]), [[1, null]]);
+});

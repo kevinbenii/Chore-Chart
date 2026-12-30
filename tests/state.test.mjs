@@ -189,3 +189,24 @@ test('removing a person or chore leaves the earlier state intact, so it can be p
 
   assert.equal(JSON.stringify(before), copy);
 });
+
+test('chores: set days are cleaned, decide the times per week and survive export', () => {
+  const base = { id: 'c', name: 'Trash', minutes: 10, timesPerWeek: 5, minAge: 8 };
+  const c = sanitizeChore({ ...base, days: [4, 1, 1, 9, '2', null] });
+  assert.deepEqual(c.days, [1, 4]);
+  assert.equal(c.timesPerWeek, 2);
+  assert.ok(!('days' in sanitizeChore({ ...base, days: 'Tue' })));
+  assert.deepEqual(parseImport(exportPayload(sanitizeState({ chores: [c] }))).chores, [c]);
+  assert.deepEqual(editChore(c, { minutes: 15, timesPerWeek: 7, minAge: 8 }).chore, { ...c, minutes: 15 });
+  const cleared = editChore(c, { minutes: 10, timesPerWeek: 3, minAge: 8, days: [] }).chore;
+  assert.equal(cleared.timesPerWeek, 3);
+  assert.ok(!('days' in cleared));
+});
+
+test('signature: set days mark a plan out of date; chores without them are unchanged', () => {
+  const chore = { id: 'c', name: 'Trash', minutes: 10, timesPerWeek: 2, minAge: 8 };
+  const sig = (c) => householdSignature({ members: [], chores: [c] });
+  assert.notEqual(sig(chore), sig({ ...chore, days: [1, 4] }));
+  assert.notEqual(sig({ ...chore, days: [0, 4] }), sig({ ...chore, days: [1, 4] }));
+  assert.equal(sig(chore), sig({ ...chore, days: [] }));
+});

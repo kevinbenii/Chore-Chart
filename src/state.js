@@ -84,26 +84,35 @@ export function editMember(member, { name, age, minutesPerDay, days }) {
   return next ? { member: next } : { error: 'That change could not be saved.' };
 }
 
+/** Set days for a chore: sorted day numbers, 0 (Mon) to 6 (Sun), each once. Empty means the planner picks. */
+function cleanChoreDays(raw) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.slice(0, 7).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b);
+}
+
 export function sanitizeChore(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const name = cleanText(raw.name);
   const minutes = cleanInt(raw.minutes, LIMITS.choreMinutes);
-  const timesPerWeek = cleanInt(raw.timesPerWeek, LIMITS.timesPerWeek);
+  const days = cleanChoreDays(raw.days);
+  const timesPerWeek = days.length || cleanInt(raw.timesPerWeek, LIMITS.timesPerWeek);
   const minAge = cleanInt(raw.minAge, LIMITS.minAge);
   if (!name || minutes === null || timesPerWeek === null || minAge === null) return null;
-  return { id: cleanId(raw.id), name, minutes, timesPerWeek, minAge };
+  const chore = { id: cleanId(raw.id), name, minutes, timesPerWeek, minAge };
+  return days.length ? { ...chore, days } : chore;
 }
 
 /**
- * A chore with a new name, length, times per week and minimum age; the id is kept, so preferences still match.
+ * A chore with a new name, length, times per week, minimum age and set days; the id is kept, so preferences still match.
+ * Set days decide the times per week; an empty list lets the planner choose the days again.
  * Returns { chore } or { error } with a message for the form.
  */
-export function editChore(chore, { name, minutes, timesPerWeek, minAge }) {
-  const next = { ...chore, name: newName(chore, name) };
+export function editChore(chore, { name, minutes, timesPerWeek, minAge, days }) {
+  const next = { ...chore, name: newName(chore, name), days: cleanChoreDays(days === undefined ? chore.days : days) };
   if (!next.name) return { error: 'Enter a chore name.' };
   const fields = [
     ['minutes', minutes, LIMITS.choreMinutes, 'Minutes'],
-    ['timesPerWeek', timesPerWeek, LIMITS.timesPerWeek, 'Times per week'],
+    ['timesPerWeek', next.days.length || timesPerWeek, LIMITS.timesPerWeek, 'Times per week'],
     ['minAge', minAge, LIMITS.minAge, 'Minimum age'],
   ];
   for (const [key, value, range, label] of fields) {
@@ -254,7 +263,7 @@ export function exportPayload(state) {
 export function householdSignature(state) {
   const text = JSON.stringify([
     state.members.map((m) => [m.id, m.age, m.minutesPerDay, m.days, m.avoid || []]),
-    state.chores.map((c) => [c.id, c.minutes, c.timesPerWeek, c.minAge]),
+    state.chores.map((c) => [c.id, c.minutes, c.timesPerWeek, c.minAge, ...(c.days?.length ? [c.days] : [])]),
   ]);
   let hash = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
