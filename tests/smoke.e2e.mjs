@@ -100,6 +100,22 @@ try {
   });
   assert.deepEqual(plannedDays, [1, 4], 'planned on exactly those days');
 
+  step = 'add a chore with set days';
+  const choreCount = await page.locator('#choreList > li').count();
+  await page.fill('#choreName', 'Bins out');
+  await page.fill('#choreMinutes', '5');
+  await page.fill('#choreMinAge', '8');
+  for (const day of ['Mon', 'Thu']) await page.locator('#choreDays .day-option', { hasText: day }).locator('input').check();
+  assert.equal(await page.inputValue('#choreTimes'), '2', 'times a week follows the ticked days');
+  assert.ok(await page.isDisabled('#choreTimes'), 'times a week is set by the days');
+  await page.click('#choreForm button[type=submit]');
+  assert.equal(await page.locator('#choreList > li').count(), choreCount + 1, 'chore added');
+  assert.match(await page.locator('#choreList .child-meta').last().textContent(), /Mon, Thu/, 'set days are kept');
+  assert.equal(await page.locator('#choreDays input:checked').count(), 0, 'day boxes are cleared for the next chore');
+  assert.ok(!(await page.isDisabled('#choreTimes')), 'times a week can be typed again');
+  await page.locator('#choreList .remove-chart-button').last().click();
+  await page.click('#planBtn');
+
   step = 'rename a chore';
   await choreEdit.locator('summary').click();
   await choreEdit.locator('input[type=text]').fill('Renamed <b>chore</b>');

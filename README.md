@@ -23,7 +23,7 @@ It sits inside an educational site on how age-appropriate chores support childre
 - **Suggested fix:** when some chores have no helper, the planner names one small change (a few more minutes a day, or one more day for someone) that would staff more of them. Each suggestion is checked by planning the week again.
 - **Edit a person:** change someone's name, age, minutes a day or available days in place, then plan again (a new name shows up right away). Their preferences and past points are kept.
 - **Edit a chore:** change its name, minutes, times a week or minimum age the same way, without adding it again.
-- **Set days for a chore:** tick the days a chore has to happen (trash on Tuesday and Friday, say) and the planner uses exactly those days, then fits the flexible chores around them.
+- **Set days for a chore:** when you add or edit a chore, tick the days it has to happen (trash on Tuesday and Friday, say) and the planner uses exactly those days, then fits the flexible chores around them.
 - **Undo a removal:** after removing a person or chore, Undo puts it back along with its place in the plan, preferences and past points.
 - **Manual override**: reassign any chore; the menu only offers people who can actually take it that day.
 - **Starter chores** matched to the ages in your household, based on the site's age guide.

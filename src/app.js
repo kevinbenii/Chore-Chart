@@ -35,6 +35,7 @@ const els = {
   memberDays: $('memberDays'),
   memberList: $('memberList'),
   choreForm: $('choreForm'),
+  choreDays: $('choreDays'),
   choreName: $('choreName'),
   choreMinutes: $('choreMinutes'),
   choreTimes: $('choreTimes'),
@@ -190,6 +191,7 @@ function addChore(event) {
     minutes: readInt(els.choreMinutes),
     timesPerWeek: readInt(els.choreTimes),
     minAge: readInt(els.choreMinAge),
+    days: newChoreDays.days(),
   });
   if (!chore) {
     showToast('Enter a chore name, 1–180 minutes, 1–7 times a week, and a minimum age of 2–18.', 'error');
@@ -197,6 +199,7 @@ function addChore(event) {
   }
   state.chores.push(chore);
   els.choreForm.reset();
+  newChoreDays.clear();
   els.choreName.focus();
   commit(`${chore.name} was added.`);
 }
@@ -396,34 +399,43 @@ function renderMembers() {
   );
 }
 
+/** Day tick boxes for a chore. Ticked days decide how many times a week, so the number box follows them. */
+function choreDayPicker(timesInput, picked = []) {
+  const boxes = DAYS.map((day, i) => {
+    const box = el('input', { attrs: { type: 'checkbox' } });
+    box.checked = picked.includes(i);
+    return { box, node: el('label', { className: 'day-option' }, [box, el('span', { text: day })]) };
+  });
+  const days = () => boxes.flatMap((b, i) => (b.box.checked ? [i] : []));
+  const sync = () => {
+    const n = days().length;
+    timesInput.disabled = n > 0;
+    if (n) timesInput.value = String(n);
+  };
+  const clear = () => {
+    boxes.forEach((b) => (b.box.checked = false));
+    timesInput.disabled = false;
+  };
+  boxes.forEach((b) => b.box.addEventListener('change', sync));
+  sync();
+  return { nodes: boxes.map((b) => b.node), days, clear };
+}
+
 /** Edit a chore's name, length, times per week, minimum age and set days in place; preferences for it are kept. */
 function choreEditor(chore) {
   const name = nameField(chore.name);
   const minutes = numberField('Minutes', chore.minutes, LIMITS.choreMinutes);
   const times = numberField('Times per week', chore.timesPerWeek, LIMITS.timesPerWeek);
   const minAge = numberField('Minimum age', chore.minAge, LIMITS.minAge);
-  const boxes = DAYS.map((day, i) => {
-    const box = el('input', { attrs: { type: 'checkbox' } });
-    box.checked = (chore.days || []).includes(i);
-    return { box, node: el('label', { className: 'day-option' }, [box, el('span', { text: day })]) };
-  });
-  const setDays = () => boxes.flatMap((b, i) => (b.box.checked ? [i] : []));
-  // Ticked days decide how many times a week, so the number follows them.
-  const syncTimes = () => {
-    const n = setDays().length;
-    times.input.disabled = n > 0;
-    if (n) times.input.value = String(n);
-  };
-  boxes.forEach((b) => b.box.addEventListener('change', syncTimes));
-  syncTimes();
+  const picker = choreDayPicker(times.input, chore.days);
   const form = el('form', { className: 'edit-form', attrs: { novalidate: '', 'aria-label': `Edit ${chore.name}` } }, [
     el('div', { className: 'edit-fields' }, [name.node, minutes.node, times.node, minAge.node]),
-    el('fieldset', { className: 'day-picker' }, [el('legend', { text: 'Only on these days (leave empty to let the planner choose)' }), el('div', { className: 'day-options' }, boxes.map((b) => b.node))]),
+    el('fieldset', { className: 'day-picker' }, [el('legend', { text: 'Only on these days (leave empty to let the planner choose)' }), el('div', { className: 'day-options' }, picker.nodes)]),
     el('button', { className: 'btn btn-small', text: 'Save changes', attrs: { type: 'submit' } }),
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = editChore(chore, { name: name.input.value, minutes: minutes.input.value.trim(), timesPerWeek: times.input.value.trim(), minAge: minAge.input.value.trim(), days: setDays() });
+    const result = editChore(chore, { name: name.input.value, minutes: minutes.input.value.trim(), timesPerWeek: times.input.value.trim(), minAge: minAge.input.value.trim(), days: picker.days() });
     if (result.error) return showToast(result.error, 'error');
     const before = householdSignature(state);
     state.chores = state.chores.map((c) => (c.id === chore.id ? result.chore : c));
@@ -990,6 +1002,8 @@ function render() {
 /* ---------- wiring ---------- */
 buildDayPicker();
 els.memberForm.addEventListener('submit', addMember);
+const newChoreDays = choreDayPicker(els.choreTimes);
+els.choreDays.append(...newChoreDays.nodes);
 els.choreForm.addEventListener('submit', addChore);
 els.starterBtn.addEventListener('click', addStarters);
 els.planBtn.addEventListener('click', planThisWeek);
