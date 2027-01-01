@@ -1848,6 +1848,10 @@ body.shared-view .hero { display: none !important; }
   }
 }
 
+/* One button per day that has come, to tick everything left */
+.day-done { width: 100%; margin-top: 0.5rem; }
+@media print { .day-done { display: none; } }
+
 /* Today strip above the week grid */
 .today-status {
   margin: 0 0 12px;

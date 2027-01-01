@@ -49,6 +49,17 @@ try {
   assert.match(await page.textContent('#todayStatus'), /^Today: (\d+ of \d+ done|all \d+ done|nothing planned)/, 'today strip');
   assert.equal(await page.locator('#planOutput h4[aria-current="date"]').count(), 1, 'today column marked');
 
+  step = 'mark a day done';
+  const doneBefore = await page.evaluate(() => localStorage.getItem('intelligentChorePlanner.v2'));
+  const dayDone = page.locator('#planOutput .day-done').first(); // Monday has always come by the time this runs
+  if (await dayDone.count()) {
+    await dayDone.click();
+    assert.match(await page.textContent('#toast'), /marked as done/);
+    assert.equal(await page.locator('#planOutput .day-column').first().locator('.day-item:not(.is-open):not(.is-done)').count(), 0, 'every staffed chore is ticked');
+    await page.click('#toast .toast-action');
+    assert.equal(await page.evaluate(() => localStorage.getItem('intelligentChorePlanner.v2')), doneBefore, 'undo reopens them');
+  }
+
   step = 'edit a person';
   const editor = page.locator('#memberList details[data-edit]').first();
   await editor.locator('summary').click();

@@ -23,7 +23,7 @@ import {
   addDays,
   newId,
 } from './state.js';
-import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, weekText, todayStatus, recordWeek, pastPoints } from './report.js';
+import { pointsRows, pointsCsv, parseAllowanceRate, formatMoney, ALLOWANCE_KEY, rewardChart, weekText, todayStatus, openOnDay, recordWeek, pastPoints } from './report.js';
 import { SHARE_PREFIX, encodeShare, decodeShare, shareItems, toIcs, rowsToItems, TRADE_PREFIX, decodeTrade, tradeRequest, checkTrade } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -467,6 +467,25 @@ function renderChores() {
   );
 }
 
+/** Tick every open chore of one day at once, with an Undo button that reopens only those. */
+function markDayDone(day, event) {
+  const ids = new Set(openOnDay(state.plan.assignments, day, focusMemberId));
+  const week = state.plan.weekStart;
+  const setDone = (done) => state.plan.assignments.forEach((a) => { if (ids.has(a.id) && a.memberId) a.done = done; });
+  const label = `${ids.size} chore${ids.size === 1 ? '' : 's'} on ${DAYS[day]}`;
+  setDone(true);
+  commit();
+  const undo = el('button', { className: 'toast-action', text: 'Undo', attrs: { type: 'button', 'aria-label': `Undo marking ${label} as done` } });
+  undo.addEventListener('click', () => {
+    undo.remove();
+    if (state.plan?.weekStart !== week) return showToast('The plan has changed since, so that can\u2019t be undone.', 'error');
+    setDone(false);
+    commit(`${label} reopened.`);
+  });
+  showToast(`${label} marked as done.`, 'success', undo);
+  if (event.detail === 0) undo.focus(); // used from the keyboard: the button that had focus is gone
+}
+
 function formatWeek(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
@@ -745,9 +764,14 @@ function renderPlan() {
     }
     if (items.length === 0) list.append(el('li', { className: 'day-empty', text: 'No chores' }));
     const isToday = isThisWeek && day === today;
+    // Days that have come: one button to tick everything left, for catching up in the evening.
+    const openCount = state.plan.weekStart < mondayOf() || (isThisWeek && day <= today) ? openOnDay(state.plan.assignments, day, focusMemberId).length : 0;
+    const allDone = openCount > 1 ? el('button', { className: 'btn btn-small btn-secondary day-done', text: 'Mark all done', attrs: { type: 'button', 'aria-label': `Mark all ${openCount} open chores on ${dayName} as done` } }) : null;
+    allDone?.addEventListener('click', (event) => markDayDone(day, event));
     return el('section', { className: `day-column${isToday ? ' is-today' : ''}`, attrs: { 'aria-label': isToday ? `${dayName}, today` : dayName } }, [
       el('h4', { text: isToday ? `${dayName} \u00b7 today` : dayName, attrs: isToday ? { 'aria-current': 'date' } : {} }),
       list,
+      allDone,
     ]);
   });
 

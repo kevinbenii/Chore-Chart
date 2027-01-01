@@ -170,3 +170,10 @@ export function pastPoints(members, past, beforeWeek, { memberId = '', count = 4
     .filter((r) => r.points.some((p) => p !== null));
   return rows.length ? { weeks: weeks.map((w) => w.weekStart), rows } : null;
 }
+
+/** Ids of a day's chores that are still open and have somebody on them, optionally for one person. */
+export function openOnDay(assignments, day, memberId = '') {
+  return (Array.isArray(assignments) ? assignments : [])
+    .filter((a) => a.day === day && a.memberId && !a.done && (!memberId || a.memberId === memberId))
+    .map((a) => a.id);
+}
